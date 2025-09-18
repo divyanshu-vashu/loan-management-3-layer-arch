@@ -1,0 +1,5406 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+4. Repository files, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+<additional_info>
+
+</additional_info>
+
+</file_summary>
+
+<directory_structure>
+src/
+  components/
+    LoanApplicationForm/
+      ContactInfoStep.jsx
+      DocumentUploadStep.jsx
+      EmploymentStep.jsx
+      FinancialStep.jsx
+      LoanDetailsStep.jsx
+      PersonalInfoStep.jsx
+      ReviewStep.jsx
+    Header.jsx
+    ProtectedRoute.jsx
+  pages/
+    ApplicantDashboardPage.jsx
+    ApplicationDetailsPage.jsx
+    CheckerDashboardPage.jsx
+    HomePage.css
+    HomePage.jsx
+    LoanApplicationPage.jsx
+    LoginPage.css
+    LoginPage.jsx
+    MakerDashboardPage.jsx
+    RegisterPage.jsx
+  services/
+    api.js
+  utils/
+    auth.js
+  App.jsx
+  index.css
+  main.jsx
+apidoc.md
+index.html
+package.json
+vite.config.js
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="src/components/LoanApplicationForm/ContactInfoStep.jsx">
+import React from 'react';
+import { Row, Col, Form } from 'react-bootstrap';
+
+const ContactInfoStep = ({ formData, onInputChange }) => {
+  const handleChange = (e) => {
+    onInputChange(e.target.name, e.target.value);
+  };
+
+  return (
+    <div>
+      <h5 className="mb-4">Contact Information</h5>
+      
+      <Row>
+        <Col md={6}>
+          <Form.Group className="mb-3">
+            <Form.Label>Mobile Number *</Form.Label>
+            <Form.Control
+              type="tel"
+              name="mobileNumber"
+              value={formData.mobileNumber}
+              onChange={handleChange}
+              required
+              placeholder="Enter your mobile number"
+            />
+          </Form.Group>
+        </Col>
+        <Col md={6}>
+          <Form.Group className="mb-3">
+            <Form.Label>Email Address *</Form.Label>
+            <Form.Control
+              type="email"
+              name="emailAddress"
+              value={formData.emailAddress}
+              onChange={handleChange}
+              required
+              placeholder="Enter your email address"
+            />
+          </Form.Group>
+        </Col>
+      </Row>
+
+      <div className="alert alert-info">
+        <i className="bi bi-info-circle me-2"></i>
+        <strong>Note:</strong> We will use this contact information to communicate with you regarding your loan application status and any additional requirements.
+      </div>
+    </div>
+  );
+};
+
+export default ContactInfoStep;
+</file>
+
+<file path="src/components/LoanApplicationForm/DocumentUploadStep.jsx">
+import React, { useState, useEffect } from 'react';
+import { Row, Col, Card, Button, Alert, ListGroup, Badge } from 'react-bootstrap';
+import { documentAPI } from '../../services/api';
+
+const DocumentUploadStep = ({ applicationId }) => {
+  const [documents, setDocuments] = useState([]);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  const requiredDocuments = [
+    { type: 'IDENTITY_PROOF', label: 'Proof of Identity', description: 'Aadhaar Card, Passport, or PAN Card' },
+    { type: 'ADDRESS_PROOF', label: 'Proof of Address', description: 'Utility bill, Rent agreement, or Aadhaar Card' },
+    { type: 'INCOME_PROOF', label: 'Proof of Income', description: 'Salary slips, ITR, or Financial statements' },
+    { type: 'BANK_STATEMENTS', label: 'Bank Statements', description: 'Last 6-12 months bank statements' },
+    { type: 'PHOTOGRAPH', label: 'Photograph', description: 'Recent passport-sized photograph' }
+  ];
+
+  useEffect(() => {
+    if (applicationId) {
+      loadDocuments();
+    }
+  }, [applicationId]);
+
+  const loadDocuments = async () => {
+    try {
+      const response = await documentAPI.getDocumentsByApplication(applicationId);
+      setDocuments(response.data);
+    } catch (error) {
+      setError('Failed to load documents');
+    }
+  };
+
+  const handleFileUpload = async (documentType, file) => {
+    if (!file) return;
+
+    setUploading(true);
+    setError('');
+    setSuccess('');
+
+    try {
+      await documentAPI.uploadDocument(applicationId, file, documentType);
+      setSuccess(`${file.name} uploaded successfully`);
+      loadDocuments();
+    } catch (error) {
+      setError(`Failed to upload ${file.name}`);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDeleteDocument = async (documentId) => {
+    try {
+      await documentAPI.deleteDocument(documentId);
+      setSuccess('Document deleted successfully');
+      loadDocuments();
+    } catch (error) {
+      setError('Failed to delete document');
+    }
+  };
+
+  const getDocumentsByType = (type) => {
+    return documents.filter(doc => doc.documentType === type);
+  };
+
+  const isDocumentTypeUploaded = (type) => {
+    return getDocumentsByType(type).length > 0;
+  };
+
+  return (
+    <div>
+      <h5 className="mb-4">Document Upload</h5>
+      
+      {error && <Alert variant="danger">{error}</Alert>}
+      {success && <Alert variant="success">{success}</Alert>}
+
+      {!applicationId && (
+        <Alert variant="warning">
+          <i className="bi bi-exclamation-triangle me-2"></i>
+          Please save your application first before uploading documents.
+        </Alert>
+      )}
+
+      <Row>
+        {requiredDocuments.map((docType) => (
+          <Col md={6} key={docType.type} className="mb-4">
+            <Card className="h-100">
+              <Card.Header className="d-flex justify-content-between align-items-center">
+                <div>
+                  <strong>{docType.label}</strong>
+                  {isDocumentTypeUploaded(docType.type) && (
+                    <Badge bg="success" className="ms-2">
+                      <i className="bi bi-check"></i>
+                    </Badge>
+                  )}
+                </div>
+              </Card.Header>
+              <Card.Body>
+                <p className="text-muted small">{docType.description}</p>
+                
+                {/* Upload Area */}
+                <div 
+                  className="document-upload-area mb-3"
+                  onClick={() => document.getElementById(`file-${docType.type}`).click()}
+                >
+                  <i className="bi bi-cloud-upload display-6 text-muted"></i>
+                  <p className="mb-0">Click to upload or drag and drop</p>
+                  <small className="text-muted">PDF, JPG, PNG (Max 10MB)</small>
+                </div>
+                
+                <input
+                  type="file"
+                  id={`file-${docType.type}`}
+                  style={{ display: 'none' }}
+                  accept=".pdf,.jpg,.jpeg,.png"
+                  onChange={(e) => handleFileUpload(docType.type, e.target.files[0])}
+                  disabled={!applicationId || uploading}
+                />
+
+                {/* Uploaded Documents */}
+                {getDocumentsByType(docType.type).length > 0 && (
+                  <ListGroup variant="flush">
+                    {getDocumentsByType(docType.type).map((doc) => (
+                      <ListGroup.Item key={doc.documentId} className="d-flex justify-content-between align-items-center px-0">
+                        <div>
+                          <small className="text-muted">{doc.originalFilename}</small>
+                          <br />
+                          <small className="text-muted">{doc.fileSize} bytes</small>
+                        </div>
+                        <div>
+                          <Button
+                            variant="outline-primary"
+                            size="sm"
+                            className="me-2"
+                            onClick={() => window.open(`/api/documents/${doc.documentId}/download`)}
+                          >
+                            <i className="bi bi-download"></i>
+                          </Button>
+                          <Button
+                            variant="outline-danger"
+                            size="sm"
+                            onClick={() => handleDeleteDocument(doc.documentId)}
+                          >
+                            <i className="bi bi-trash"></i>
+                          </Button>
+                        </div>
+                      </ListGroup.Item>
+                    ))}
+                  </ListGroup>
+                )}
+              </Card.Body>
+            </Card>
+          </Col>
+        ))}
+      </Row>
+
+      <div className="alert alert-info">
+        <i className="bi bi-info-circle me-2"></i>
+        <strong>Document Guidelines:</strong>
+        <ul className="mb-0 mt-2">
+          <li>All documents should be clear and legible</li>
+          <li>Supported formats: PDF, JPG, PNG</li>
+          <li>Maximum file size: 10MB per document</li>
+          <li>Ensure all required documents are uploaded before submission</li>
+        </ul>
+      </div>
+
+      {uploading && (
+        <div className="text-center">
+          <div className="spinner-border text-primary" role="status">
+            <span className="visually-hidden">Uploading...</span>
+          </div>
+          <p className="mt-2">Uploading document...</p>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default DocumentUploadStep;
+</file>
+
+<file path="src/components/LoanApplicationForm/EmploymentStep.jsx">
+import React from 'react';
+import { Row, Col, Form } from 'react-bootstrap';
+
+const EmploymentStep = ({ formData, onInputChange }) => {
+  const handleChange = (e) => {
+    onInputChange(e.target.name, e.target.value);
+  };
+
+  return (
+    <div>
+      <h5 className="mb-4">Employment Details</h5>
+      
+      <Row>
+        <Col md={6}>
+          <Form.Group className="mb-3">
+            <Form.Label>Employment Status *</Form.Label>
+            <Form.Select
+              name="employmentStatus"
+              value={formData.employmentStatus}
+              onChange={handleChange}
+              required
+            >
+              <option value="">Select Employment Status</option>
+              <option value="Salaried">Salaried</option>
+              <option value="Self-employed">Self-employed</option>
+              <option value="Business Owner">Business Owner</option>
+              <option value="Retired">Retired</option>
+              <option value="Unemployed">Unemployed</option>
+            </Form.Select>
+          </Form.Group>
+        </Col>
+        <Col md={6}>
+          <Form.Group className="mb-3">
+            <Form.Label>Company Name</Form.Label>
+            <Form.Control
+              type="text"
+              name="companyName"
+              value={formData.companyName}
+              onChange={handleChange}
+              placeholder="Enter your company name"
+            />
+          </Form.Group>
+        </Col>
+      </Row>
+
+      <Row>
+        <Col md={6}>
+          <Form.Group className="mb-3">
+            <Form.Label>Occupation/Designation</Form.Label>
+            <Form.Control
+              type="text"
+              name="occupation"
+              value={formData.occupation}
+              onChange={handleChange}
+              placeholder="Enter your occupation or designation"
+            />
+          </Form.Group>
+        </Col>
+        <Col md={6}>
+          <Form.Group className="mb-3">
+            <Form.Label>Date of Joining</Form.Label>
+            <Form.Control
+              type="date"
+              name="dateOfJoining"
+              value={formData.dateOfJoining}
+              onChange={handleChange}
+            />
+          </Form.Group>
+        </Col>
+      </Row>
+
+      <Form.Group className="mb-3">
+        <Form.Label>Work Address</Form.Label>
+        <Form.Control
+          as="textarea"
+          rows={3}
+          name="workAddress"
+          value={formData.workAddress}
+          onChange={handleChange}
+          placeholder="Enter your work address"
+        />
+      </Form.Group>
+
+      <div className="alert alert-warning">
+        <i className="bi bi-exclamation-triangle me-2"></i>
+        <strong>Important:</strong> Employment information will be verified during the application process. Please ensure all details are accurate.
+      </div>
+    </div>
+  );
+};
+
+export default EmploymentStep;
+</file>
+
+<file path="src/components/LoanApplicationForm/FinancialStep.jsx">
+import React from 'react';
+import { Row, Col, Form } from 'react-bootstrap';
+
+const FinancialStep = ({ formData, onInputChange }) => {
+  const handleChange = (e) => {
+    onInputChange(e.target.name, e.target.value);
+  };
+
+  return (
+    <div>
+      <h5 className="mb-4">Financial Details</h5>
+      
+      <Row>
+        <Col md={6}>
+          <Form.Group className="mb-3">
+            <Form.Label>Monthly Income *</Form.Label>
+            <Form.Control
+              type="number"
+              name="monthlyIncome"
+              value={formData.monthlyIncome}
+              onChange={handleChange}
+              required
+              placeholder="Enter your monthly income"
+              min="0"
+              step="0.01"
+            />
+          </Form.Group>
+        </Col>
+        <Col md={6}>
+          <Form.Group className="mb-3">
+            <Form.Label>Other Income Sources</Form.Label>
+            <Form.Control
+              type="number"
+              name="otherIncome"
+              value={formData.otherIncome}
+              onChange={handleChange}
+              placeholder="Enter other income (if any)"
+              min="0"
+              step="0.01"
+            />
+          </Form.Group>
+        </Col>
+      </Row>
+
+      <Row>
+        <Col md={6}>
+          <Form.Group className="mb-3">
+            <Form.Label>Existing EMIs</Form.Label>
+            <Form.Control
+              type="number"
+              name="existingEmis"
+              value={formData.existingEmis}
+              onChange={handleChange}
+              placeholder="Total existing EMI obligations"
+              min="0"
+              step="0.01"
+            />
+          </Form.Group>
+        </Col>
+        <Col md={6}>
+          <Form.Group className="mb-3">
+            <Form.Label>Bank Account Details</Form.Label>
+            <Form.Control
+              type="text"
+              name="bankAccountDetails"
+              value={formData.bankAccountDetails}
+              onChange={handleChange}
+              placeholder="Bank name and account number"
+            />
+          </Form.Group>
+        </Col>
+      </Row>
+
+      <div className="alert alert-info">
+        <i className="bi bi-info-circle me-2"></i>
+        <strong>Financial Assessment:</strong> Your financial information helps us determine your loan eligibility and appropriate loan amount. All information will be verified through bank statements and income documents.
+      </div>
+
+      <div className="card bg-light">
+        <div className="card-body">
+          <h6>Income Summary</h6>
+          <div className="row">
+            <div className="col-md-4">
+              <small className="text-muted">Total Monthly Income</small>
+              <div className="fw-bold">
+                ₹{(parseFloat(formData.monthlyIncome || 0) + parseFloat(formData.otherIncome || 0)).toLocaleString()}
+              </div>
+            </div>
+            <div className="col-md-4">
+              <small className="text-muted">Existing EMIs</small>
+              <div className="fw-bold">₹{parseFloat(formData.existingEmis || 0).toLocaleString()}</div>
+            </div>
+            <div className="col-md-4">
+              <small className="text-muted">Available Income</small>
+              <div className="fw-bold text-success">
+                ₹{(parseFloat(formData.monthlyIncome || 0) + parseFloat(formData.otherIncome || 0) - parseFloat(formData.existingEmis || 0)).toLocaleString()}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default FinancialStep;
+</file>
+
+<file path="src/components/LoanApplicationForm/LoanDetailsStep.jsx">
+import React from 'react';
+import { Row, Col, Form } from 'react-bootstrap';
+
+const LoanDetailsStep = ({ formData, onInputChange }) => {
+  const handleChange = (e) => {
+    onInputChange(e.target.name, e.target.value);
+  };
+
+  const calculateEMI = () => {
+    const principal = parseFloat(formData.desiredLoanAmount || 0);
+    const tenure = parseInt(formData.loanTenureMonths || 0);
+    const rate = 0.12; // Assuming 12% annual interest rate
+    
+    if (principal > 0 && tenure > 0) {
+      const monthlyRate = rate / 12;
+      const emi = (principal * monthlyRate * Math.pow(1 + monthlyRate, tenure)) / 
+                  (Math.pow(1 + monthlyRate, tenure) - 1);
+      return emi.toFixed(2);
+    }
+    return 0;
+  };
+
+  return (
+    <div>
+      <h5 className="mb-4">Loan Details</h5>
+      
+      <Row>
+        <Col md={6}>
+          <Form.Group className="mb-3">
+            <Form.Label>Loan Type *</Form.Label>
+            <Form.Select
+              name="loanType"
+              value={formData.loanType}
+              onChange={handleChange}
+              required
+            >
+              <option value="">Select Loan Type</option>
+              <option value="Personal Loan">Personal Loan</option>
+              <option value="Home Loan">Home Loan</option>
+              <option value="Auto Loan">Auto Loan</option>
+              <option value="Business Loan">Business Loan</option>
+              <option value="Education Loan">Education Loan</option>
+            </Form.Select>
+          </Form.Group>
+        </Col>
+        <Col md={6}>
+          <Form.Group className="mb-3">
+            <Form.Label>Desired Loan Amount *</Form.Label>
+            <Form.Control
+              type="number"
+              name="desiredLoanAmount"
+              value={formData.desiredLoanAmount}
+              onChange={handleChange}
+              required
+              placeholder="Enter loan amount"
+              min="1000"
+              step="1000"
+            />
+          </Form.Group>
+        </Col>
+      </Row>
+
+      <Row>
+        <Col md={6}>
+          <Form.Group className="mb-3">
+            <Form.Label>Loan Tenure (Months) *</Form.Label>
+            <Form.Select
+              name="loanTenureMonths"
+              value={formData.loanTenureMonths}
+              onChange={handleChange}
+              required
+            >
+              <option value="">Select Tenure</option>
+              <option value="12">12 months (1 year)</option>
+              <option value="24">24 months (2 years)</option>
+              <option value="36">36 months (3 years)</option>
+              <option value="48">48 months (4 years)</option>
+              <option value="60">60 months (5 years)</option>
+              <option value="84">84 months (7 years)</option>
+              <option value="120">120 months (10 years)</option>
+              <option value="180">180 months (15 years)</option>
+              <option value="240">240 months (20 years)</option>
+              <option value="300">300 months (25 years)</option>
+              <option value="360">360 months (30 years)</option>
+            </Form.Select>
+          </Form.Group>
+        </Col>
+        <Col md={6}>
+          <Form.Group className="mb-3">
+            <Form.Label>Purpose of Loan</Form.Label>
+            <Form.Control
+              type="text"
+              name="loanPurpose"
+              value={formData.loanPurpose}
+              onChange={handleChange}
+              placeholder="Enter the purpose of loan"
+            />
+          </Form.Group>
+        </Col>
+      </Row>
+
+      <div className="card bg-light">
+        <div className="card-body">
+          <h6>Loan Summary</h6>
+          <div className="row">
+            <div className="col-md-3">
+              <small className="text-muted">Loan Amount</small>
+              <div className="fw-bold">₹{parseFloat(formData.desiredLoanAmount || 0).toLocaleString()}</div>
+            </div>
+            <div className="col-md-3">
+              <small className="text-muted">Tenure</small>
+              <div className="fw-bold">{formData.loanTenureMonths || 0} months</div>
+            </div>
+            <div className="col-md-3">
+              <small className="text-muted">Interest Rate</small>
+              <div className="fw-bold">12% p.a.*</div>
+            </div>
+            <div className="col-md-3">
+              <small className="text-muted">Estimated EMI</small>
+              <div className="fw-bold text-primary">₹{parseFloat(calculateEMI()).toLocaleString()}</div>
+            </div>
+          </div>
+          <small className="text-muted">*Interest rate is indicative and subject to approval</small>
+        </div>
+      </div>
+
+      <div className="alert alert-warning mt-3">
+        <i className="bi bi-exclamation-triangle me-2"></i>
+        <strong>Note:</strong> The final loan amount, interest rate, and tenure will be determined based on your eligibility assessment and credit profile.
+      </div>
+    </div>
+  );
+};
+
+export default LoanDetailsStep;
+</file>
+
+<file path="src/components/LoanApplicationForm/PersonalInfoStep.jsx">
+import React from 'react';
+import { Row, Col, Form } from 'react-bootstrap';
+
+const PersonalInfoStep = ({ formData, onInputChange }) => {
+  const handleChange = (e) => {
+    onInputChange(e.target.name, e.target.value);
+  };
+
+  return (
+    <div>
+      <h5 className="mb-4">Personal Information</h5>
+      
+      <Row>
+        <Col md={6}>
+          <Form.Group className="mb-3">
+            <Form.Label>Full Name *</Form.Label>
+            <Form.Control
+              type="text"
+              name="fullName"
+              value={formData.fullName}
+              onChange={handleChange}
+              required
+              placeholder="Enter your full name"
+            />
+          </Form.Group>
+        </Col>
+        <Col md={6}>
+          <Form.Group className="mb-3">
+            <Form.Label>Date of Birth *</Form.Label>
+            <Form.Control
+              type="date"
+              name="dateOfBirth"
+              value={formData.dateOfBirth}
+              onChange={handleChange}
+              required
+            />
+          </Form.Group>
+        </Col>
+      </Row>
+
+      <Row>
+        <Col md={6}>
+          <Form.Group className="mb-3">
+            <Form.Label>Gender</Form.Label>
+            <Form.Select
+              name="gender"
+              value={formData.gender}
+              onChange={handleChange}
+            >
+              <option value="">Select Gender</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </Form.Select>
+          </Form.Group>
+        </Col>
+        <Col md={6}>
+          <Form.Group className="mb-3">
+            <Form.Label>Marital Status</Form.Label>
+            <Form.Select
+              name="maritalStatus"
+              value={formData.maritalStatus}
+              onChange={handleChange}
+            >
+              <option value="">Select Marital Status</option>
+              <option value="Single">Single</option>
+              <option value="Married">Married</option>
+              <option value="Divorced">Divorced</option>
+              <option value="Widowed">Widowed</option>
+            </Form.Select>
+          </Form.Group>
+        </Col>
+      </Row>
+
+      <Form.Group className="mb-3">
+        <Form.Label>Nationality</Form.Label>
+        <Form.Control
+          type="text"
+          name="nationality"
+          value={formData.nationality}
+          onChange={handleChange}
+          placeholder="Enter your nationality"
+        />
+      </Form.Group>
+
+      <Form.Group className="mb-3">
+        <Form.Label>Current Address *</Form.Label>
+        <Form.Control
+          as="textarea"
+          rows={3}
+          name="currentAddress"
+          value={formData.currentAddress}
+          onChange={handleChange}
+          required
+          placeholder="Enter your current address"
+        />
+      </Form.Group>
+
+      <Form.Group className="mb-3">
+        <Form.Label>Permanent Address</Form.Label>
+        <Form.Control
+          as="textarea"
+          rows={3}
+          name="permanentAddress"
+          value={formData.permanentAddress}
+          onChange={handleChange}
+          placeholder="Enter your permanent address (if different from current)"
+        />
+      </Form.Group>
+    </div>
+  );
+};
+
+export default PersonalInfoStep;
+</file>
+
+<file path="src/components/LoanApplicationForm/ReviewStep.jsx">
+import React from 'react';
+import { Row, Col, Card, Table } from 'react-bootstrap';
+
+const ReviewStep = ({ formData }) => {
+  const formatCurrency = (amount) => {
+    return amount ? `₹${parseFloat(amount).toLocaleString()}` : 'Not specified';
+  };
+
+  const formatDate = (date) => {
+    return date ? new Date(date).toLocaleDateString() : 'Not specified';
+  };
+
+  return (
+    <div>
+      <h5 className="mb-4">Review Your Application</h5>
+      <p className="text-muted">Please review all the information below before submitting your application.</p>
+
+      {/* Personal Information */}
+      <Card className="mb-4">
+        <Card.Header>
+          <h6 className="mb-0">Personal Information</h6>
+        </Card.Header>
+        <Card.Body>
+          <Row>
+            <Col md={6}>
+              <Table borderless size="sm">
+                <tbody>
+                  <tr>
+                    <td><strong>Full Name:</strong></td>
+                    <td>{formData.fullName || 'Not specified'}</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Date of Birth:</strong></td>
+                    <td>{formatDate(formData.dateOfBirth)}</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Gender:</strong></td>
+                    <td>{formData.gender || 'Not specified'}</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Marital Status:</strong></td>
+                    <td>{formData.maritalStatus || 'Not specified'}</td>
+                  </tr>
+                </tbody>
+              </Table>
+            </Col>
+            <Col md={6}>
+              <Table borderless size="sm">
+                <tbody>
+                  <tr>
+                    <td><strong>Nationality:</strong></td>
+                    <td>{formData.nationality || 'Not specified'}</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Current Address:</strong></td>
+                    <td>{formData.currentAddress || 'Not specified'}</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Permanent Address:</strong></td>
+                    <td>{formData.permanentAddress || 'Same as current'}</td>
+                  </tr>
+                </tbody>
+              </Table>
+            </Col>
+          </Row>
+        </Card.Body>
+      </Card>
+
+      {/* Contact Information */}
+      <Card className="mb-4">
+        <Card.Header>
+          <h6 className="mb-0">Contact Information</h6>
+        </Card.Header>
+        <Card.Body>
+          <Row>
+            <Col md={6}>
+              <Table borderless size="sm">
+                <tbody>
+                  <tr>
+                    <td><strong>Mobile Number:</strong></td>
+                    <td>{formData.mobileNumber || 'Not specified'}</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Email Address:</strong></td>
+                    <td>{formData.emailAddress || 'Not specified'}</td>
+                  </tr>
+                </tbody>
+              </Table>
+            </Col>
+          </Row>
+        </Card.Body>
+      </Card>
+
+      {/* Employment Details */}
+      <Card className="mb-4">
+        <Card.Header>
+          <h6 className="mb-0">Employment Details</h6>
+        </Card.Header>
+        <Card.Body>
+          <Row>
+            <Col md={6}>
+              <Table borderless size="sm">
+                <tbody>
+                  <tr>
+                    <td><strong>Employment Status:</strong></td>
+                    <td>{formData.employmentStatus || 'Not specified'}</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Company Name:</strong></td>
+                    <td>{formData.companyName || 'Not specified'}</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Occupation:</strong></td>
+                    <td>{formData.occupation || 'Not specified'}</td>
+                  </tr>
+                </tbody>
+              </Table>
+            </Col>
+            <Col md={6}>
+              <Table borderless size="sm">
+                <tbody>
+                  <tr>
+                    <td><strong>Date of Joining:</strong></td>
+                    <td>{formatDate(formData.dateOfJoining)}</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Work Address:</strong></td>
+                    <td>{formData.workAddress || 'Not specified'}</td>
+                  </tr>
+                </tbody>
+              </Table>
+            </Col>
+          </Row>
+        </Card.Body>
+      </Card>
+
+      {/* Financial Details */}
+      <Card className="mb-4">
+        <Card.Header>
+          <h6 className="mb-0">Financial Details</h6>
+        </Card.Header>
+        <Card.Body>
+          <Row>
+            <Col md={6}>
+              <Table borderless size="sm">
+                <tbody>
+                  <tr>
+                    <td><strong>Monthly Income:</strong></td>
+                    <td>{formatCurrency(formData.monthlyIncome)}</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Other Income:</strong></td>
+                    <td>{formatCurrency(formData.otherIncome)}</td>
+                  </tr>
+                </tbody>
+              </Table>
+            </Col>
+            <Col md={6}>
+              <Table borderless size="sm">
+                <tbody>
+                  <tr>
+                    <td><strong>Existing EMIs:</strong></td>
+                    <td>{formatCurrency(formData.existingEmis)}</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Bank Account:</strong></td>
+                    <td>{formData.bankAccountDetails || 'Not specified'}</td>
+                  </tr>
+                </tbody>
+              </Table>
+            </Col>
+          </Row>
+        </Card.Body>
+      </Card>
+
+      {/* Loan Details */}
+      <Card className="mb-4">
+        <Card.Header>
+          <h6 className="mb-0">Loan Details</h6>
+        </Card.Header>
+        <Card.Body>
+          <Row>
+            <Col md={6}>
+              <Table borderless size="sm">
+                <tbody>
+                  <tr>
+                    <td><strong>Loan Type:</strong></td>
+                    <td>{formData.loanType || 'Not specified'}</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Desired Amount:</strong></td>
+                    <td>{formatCurrency(formData.desiredLoanAmount)}</td>
+                  </tr>
+                </tbody>
+              </Table>
+            </Col>
+            <Col md={6}>
+              <Table borderless size="sm">
+                <tbody>
+                  <tr>
+                    <td><strong>Tenure:</strong></td>
+                    <td>{formData.loanTenureMonths ? `${formData.loanTenureMonths} months` : 'Not specified'}</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Purpose:</strong></td>
+                    <td>{formData.loanPurpose || 'Not specified'}</td>
+                  </tr>
+                </tbody>
+              </Table>
+            </Col>
+          </Row>
+        </Card.Body>
+      </Card>
+
+      <div className="alert alert-warning">
+        <i className="bi bi-exclamation-triangle me-2"></i>
+        <strong>Declaration:</strong> I hereby declare that all the information provided above is true and accurate to the best of my knowledge. I understand that any false information may result in the rejection of my loan application.
+      </div>
+
+      <div className="alert alert-info">
+        <i className="bi bi-info-circle me-2"></i>
+        <strong>Next Steps:</strong> After submission, your application will be reviewed by our team. You will receive updates on your registered email and mobile number.
+      </div>
+    </div>
+  );
+};
+
+export default ReviewStep;
+</file>
+
+<file path="src/components/Header.jsx">
+import React from 'react';
+import { Navbar, Nav, Container, Dropdown } from 'react-bootstrap';
+import { Link } from 'react-router-dom';
+import { isAuthenticated, getUser, logout } from '../utils/auth';
+
+const Header = () => {
+  const user = getUser();
+
+  const handleLogout = () => {
+    logout();
+  };
+
+  return (
+    <Navbar variant="dark" expand="lg" className="mb-0 custom-header">
+      <Container>
+        <Navbar.Brand as={Link} to="/">
+          <i className="bi bi-bank me-2"></i>
+          Loan Origination System
+        </Navbar.Brand>
+        
+        <Navbar.Toggle aria-controls="basic-navbar-nav" />
+        <Navbar.Collapse id="basic-navbar-nav">
+          <Nav className="ms-auto">
+            {!isAuthenticated() ? (
+              <>
+                <Nav.Link as={Link} to="/login">Login</Nav.Link>
+                <Nav.Link as={Link} to="/register">Register</Nav.Link>
+              </>
+            ) : (
+              <>
+                <Nav.Link as={Link} to="/dashboard">Dashboard</Nav.Link>
+                <Dropdown align="end">
+                  <Dropdown.Toggle variant="outline-light" id="dropdown-basic">
+                    <i className="bi bi-person-circle me-1"></i>
+                    {user?.fullName}
+                  </Dropdown.Toggle>
+                  <Dropdown.Menu>
+                    <Dropdown.Item disabled>
+                      <small className="text-muted">{user?.role}</small>
+                    </Dropdown.Item>
+                    <Dropdown.Divider />
+                    <Dropdown.Item onClick={handleLogout}>
+                      <i className="bi bi-box-arrow-right me-2"></i>
+                      Logout
+                    </Dropdown.Item>
+                  </Dropdown.Menu>
+                </Dropdown>
+              </>
+            )}
+          </Nav>
+        </Navbar.Collapse>
+      </Container>
+    </Navbar>
+  );
+};
+
+export default Header;
+</file>
+
+<file path="src/components/ProtectedRoute.jsx">
+import React from 'react';
+import { Navigate } from 'react-router-dom';
+import { isAuthenticated, getUserRole } from '../utils/auth';
+
+const ProtectedRoute = ({ children, allowedRoles = [] }) => {
+  if (!isAuthenticated()) {
+    return <Navigate to="/login" replace />;
+  }
+
+  const userRole = getUserRole();
+  if (allowedRoles.length > 0 && !allowedRoles.includes(userRole)) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return children;
+};
+
+export default ProtectedRoute;
+</file>
+
+<file path="src/pages/ApplicantDashboardPage.jsx">
+import React, { useState, useEffect } from 'react';
+import { Container, Row, Col, Card, Button, Table, Badge, Alert } from 'react-bootstrap';
+import { Link } from 'react-router-dom';
+import { loanAPI } from '../services/api';
+import { getUser } from '../utils/auth';
+
+const ApplicantDashboardPage = () => {
+  const [applications, setApplications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const user = getUser();
+
+  useEffect(() => {
+    loadApplications();
+  }, []);
+
+  const loadApplications = async () => {
+    try {
+      const response = await loanAPI.getMyApplications();
+      setApplications(response.data);
+    } catch (error) {
+      setError('Failed to load applications');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getStatusBadge = (status) => {
+    const statusConfig = {
+      'DRAFT': { variant: 'secondary', text: 'Draft' },
+      'SUBMITTED': { variant: 'info', text: 'Submitted' },
+      'PENDING_WITH_MAKER': { variant: 'warning', text: 'Under Review' },
+      'PENDING_WITH_CHECKER': { variant: 'primary', text: 'Final Review' },
+      'APPROVED': { variant: 'success', text: 'Approved' },
+      'REJECTED': { variant: 'danger', text: 'Rejected' },
+      'RETURNED_TO_APPLICANT': { variant: 'warning', text: 'Action Required' }
+    };
+    
+    const config = statusConfig[status] || { variant: 'secondary', text: status };
+    return <Badge bg={config.variant}>{config.text}</Badge>;
+  };
+
+  const formatCurrency = (amount) => {
+    return amount ? `₹${parseFloat(amount).toLocaleString()}` : '-';
+  };
+
+  const formatDate = (date) => {
+    return date ? new Date(date).toLocaleDateString() : '-';
+  };
+
+  if (loading) {
+    return (
+      <Container className="py-4">
+        <div className="text-center">
+          <div className="spinner-border text-primary" role="status">
+            <span className="visually-hidden">Loading...</span>
+          </div>
+          <p className="mt-2">Loading your applications...</p>
+        </div>
+      </Container>
+    );
+  }
+
+  return (
+    <Container className="py-4">
+      <Row className="mb-4">
+        <Col>
+          <div className="d-flex justify-content-between align-items-center">
+            <div>
+              <h2>Welcome, {user?.fullName}</h2>
+              <p className="text-muted">Manage your loan applications</p>
+            </div>
+            <Link to="/applicant/apply">
+              <Button variant="primary" size="lg">
+                <i className="bi bi-plus-circle me-2"></i>
+                New Application
+              </Button>
+            </Link>
+          </div>
+        </Col>
+      </Row>
+
+      {error && <Alert variant="danger">{error}</Alert>}
+
+      {/* Statistics Cards */}
+      <Row className="mb-4">
+        <Col md={3}>
+          <Card className="text-center">
+            <Card.Body>
+              <i className="bi bi-file-earmark-text display-4 text-primary"></i>
+              <h5 className="mt-2">{applications.length}</h5>
+              <p className="text-muted mb-0">Total Applications</p>
+            </Card.Body>
+          </Card>
+        </Col>
+        <Col md={3}>
+          <Card className="text-center">
+            <Card.Body>
+              <i className="bi bi-clock-history display-4 text-warning"></i>
+              <h5 className="mt-2">
+                {applications.filter(app => 
+                  ['SUBMITTED', 'PENDING_WITH_MAKER', 'PENDING_WITH_CHECKER'].includes(app.status)
+                ).length}
+              </h5>
+              <p className="text-muted mb-0">Pending Review</p>
+            </Card.Body>
+          </Card>
+        </Col>
+        <Col md={3}>
+          <Card className="text-center">
+            <Card.Body>
+              <i className="bi bi-check-circle display-4 text-success"></i>
+              <h5 className="mt-2">
+                {applications.filter(app => app.status === 'APPROVED').length}
+              </h5>
+              <p className="text-muted mb-0">Approved</p>
+            </Card.Body>
+          </Card>
+        </Col>
+        <Col md={3}>
+          <Card className="text-center">
+            <Card.Body>
+              <i className="bi bi-x-circle display-4 text-danger"></i>
+              <h5 className="mt-2">
+                {applications.filter(app => app.status === 'REJECTED').length}
+              </h5>
+              <p className="text-muted mb-0">Rejected</p>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
+
+      {/* Applications Table */}
+      <Card>
+        <Card.Header>
+          <h5 className="mb-0">Your Applications</h5>
+        </Card.Header>
+        <Card.Body>
+          {applications.length === 0 ? (
+            <div className="text-center py-5">
+              <i className="bi bi-file-earmark-plus display-1 text-muted"></i>
+              <h4 className="mt-3">No Applications Yet</h4>
+              <p className="text-muted">Start your loan journey by creating your first application.</p>
+              <Link to="/applicant/apply">
+                <Button variant="primary">Create Application</Button>
+              </Link>
+            </div>
+          ) : (
+            <Table responsive hover>
+              <thead>
+                <tr>
+                  <th>Application ID</th>
+                  <th>Loan Type</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                  <th>Applied Date</th>
+                  <th>Last Updated</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {applications.map((app) => (
+                  <tr key={app.applicationId}>
+                    <td>
+                      <strong>#{app.applicationId}</strong>
+                    </td>
+                    <td>{app.loanType || '-'}</td>
+                    <td>{formatCurrency(app.desiredLoanAmount)}</td>
+                    <td>{getStatusBadge(app.status)}</td>
+                    <td>{formatDate(app.createdAt)}</td>
+                    <td>{formatDate(app.updatedAt)}</td>
+                    <td>
+                      <div className="btn-group" role="group">
+                        <Link 
+                          to={`/applicant/application/${app.applicationId}`}
+                          className="btn btn-outline-primary btn-sm"
+                        >
+                          <i className="bi bi-eye"></i>
+                        </Link>
+                        {app.status === 'DRAFT' && (
+                          <Link 
+                            to={`/applicant/apply/${app.applicationId}`}
+                            className="btn btn-outline-secondary btn-sm"
+                          >
+                            <i className="bi bi-pencil"></i>
+                          </Link>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          )}
+        </Card.Body>
+      </Card>
+
+      {/* Quick Actions */}
+      <Row className="mt-4">
+        <Col md={6}>
+          <Card>
+            <Card.Body>
+              <h6>Need Help?</h6>
+              <p className="text-muted">Contact our support team for assistance with your application.</p>
+              <Button variant="outline-primary" size="sm">
+                <i className="bi bi-telephone me-2"></i>
+                Contact Support
+              </Button>
+            </Card.Body>
+          </Card>
+        </Col>
+        <Col md={6}>
+          <Card>
+            <Card.Body>
+              <h6>Application Tips</h6>
+              <p className="text-muted">Learn how to improve your chances of loan approval.</p>
+              <Button variant="outline-info" size="sm">
+                <i className="bi bi-lightbulb me-2"></i>
+                View Tips
+              </Button>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
+    </Container>
+  );
+};
+
+export default ApplicantDashboardPage;
+</file>
+
+<file path="src/pages/ApplicationDetailsPage.jsx">
+import React, { useState, useEffect } from 'react';
+import { Container, Row, Col, Card, Button, Table, Badge, Alert, Modal, Form } from 'react-bootstrap';
+import { useParams, useNavigate } from 'react-router-dom';
+import { loanAPI, makerAPI, checkerAPI, documentAPI } from '../services/api';
+
+const ApplicationDetailsPage = ({ userRole }) => {
+  const [application, setApplication] = useState(null);
+  const [documents, setDocuments] = useState([]);
+  const [history, setHistory] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [showActionModal, setShowActionModal] = useState(false);
+  const [actionType, setActionType] = useState('');
+  const [actionNotes, setActionNotes] = useState('');
+  const [actionLoading, setActionLoading] = useState(false);
+  
+  const { id } = useParams();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    loadApplicationDetails();
+  }, [id, userRole]);
+
+  const loadApplicationDetails = async () => {
+    try {
+      let appResponse;
+      let historyResponse;
+      
+      // Load application based on user role
+      switch (userRole) {
+        case 'LOAN_APPLICANT':
+          appResponse = await loanAPI.getApplication(id);
+          historyResponse = await loanAPI.getApplicationHistory(id);
+          break;
+        case 'MAKER':
+          appResponse = await makerAPI.getApplication(id);
+          historyResponse = await makerAPI.getApplicationHistory(id);
+          break;
+        case 'CHECKER':
+          appResponse = await checkerAPI.getApplication(id);
+          historyResponse = await checkerAPI.getApplicationHistory(id);
+          break;
+        default:
+          throw new Error('Invalid user role');
+      }
+      
+      setApplication(appResponse.data);
+      setHistory(historyResponse.data);
+      
+      // Load documents
+      const docsResponse = await documentAPI.getDocumentsByApplication(id);
+      setDocuments(docsResponse.data);
+      
+    } catch (error) {
+      setError('Failed to load application details');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAction = async () => {
+    setActionLoading(true);
+    setError('');
+    setSuccess('');
+
+    try {
+      let response;
+      
+      switch (userRole) {
+        case 'MAKER':
+          switch (actionType) {
+            case 'verify':
+              response = await makerAPI.verifyAndForward(id, actionNotes);
+              break;
+            case 'reject':
+              response = await makerAPI.rejectApplication(id, actionNotes);
+              break;
+            case 'return':
+              response = await makerAPI.returnToApplicant(id, actionNotes);
+              break;
+          }
+          break;
+        case 'CHECKER':
+          switch (actionType) {
+            case 'approve':
+              response = await checkerAPI.approveApplication(id, actionNotes);
+              break;
+            case 'reject':
+              response = await checkerAPI.rejectApplication(id, actionNotes);
+              break;
+            case 'return':
+              response = await checkerAPI.returnToMaker(id, actionNotes);
+              break;
+          }
+          break;
+      }
+      
+      setSuccess(`Application ${actionType}d successfully`);
+      setShowActionModal(false);
+      setActionNotes('');
+      loadApplicationDetails();
+      
+    } catch (error) {
+      setError(`Failed to ${actionType} application`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const getStatusBadge = (status) => {
+    const statusConfig = {
+      'DRAFT': { variant: 'secondary', text: 'Draft' },
+      'SUBMITTED': { variant: 'info', text: 'Submitted' },
+      'PENDING_WITH_MAKER': { variant: 'warning', text: 'Under Review' },
+      'PENDING_WITH_CHECKER': { variant: 'primary', text: 'Final Review' },
+      'APPROVED': { variant: 'success', text: 'Approved' },
+      'REJECTED': { variant: 'danger', text: 'Rejected' },
+      'RETURNED_TO_APPLICANT': { variant: 'warning', text: 'Action Required' }
+    };
+    
+    const config = statusConfig[status] || { variant: 'secondary', text: status };
+    return <Badge bg={config.variant}>{config.text}</Badge>;
+  };
+
+  const formatCurrency = (amount) => {
+    return amount ? `₹${parseFloat(amount).toLocaleString()}` : '-';
+  };
+
+  const formatDate = (date) => {
+    return date ? new Date(date).toLocaleDateString() : '-';
+  };
+
+  const formatDateTime = (date) => {
+    return date ? new Date(date).toLocaleString() : '-';
+  };
+
+  const canTakeAction = () => {
+    if (userRole === 'MAKER' && application?.status === 'PENDING_WITH_MAKER') return true;
+    if (userRole === 'CHECKER' && application?.status === 'PENDING_WITH_CHECKER') return true;
+    return false;
+  };
+
+  const openActionModal = (type) => {
+    setActionType(type);
+    setShowActionModal(true);
+  };
+
+  if (loading) {
+    return (
+      <Container className="py-4">
+        <div className="text-center">
+          <div className="spinner-border text-primary" role="status">
+            <span className="visually-hidden">Loading...</span>
+          </div>
+          <p className="mt-2">Loading application details...</p>
+        </div>
+      </Container>
+    );
+  }
+
+  if (!application) {
+    return (
+      <Container className="py-4">
+        <Alert variant="danger">Application not found</Alert>
+      </Container>
+    );
+  }
+
+  return (
+    <Container className="py-4">
+      {/* Header */}
+      <Row className="mb-4">
+        <Col>
+          <div className="d-flex justify-content-between align-items-center">
+            <div>
+              <h2>Application #{application.applicationId}</h2>
+              <p className="text-muted mb-0">
+                {getStatusBadge(application.status)} • Applied on {formatDate(application.createdAt)}
+              </p>
+            </div>
+            <div>
+              <Button variant="outline-secondary" onClick={() => navigate(-1)} className="me-2">
+                <i className="bi bi-arrow-left me-2"></i>
+                Back
+              </Button>
+              {canTakeAction() && (
+                <div className="btn-group">
+                  {userRole === 'MAKER' && (
+                    <>
+                      <Button variant="success" onClick={() => openActionModal('verify')}>
+                        <i className="bi bi-check-circle me-2"></i>
+                        Verify & Forward
+                      </Button>
+                      <Button variant="warning" onClick={() => openActionModal('return')}>
+                        <i className="bi bi-arrow-return-left me-2"></i>
+                        Return
+                      </Button>
+                      <Button variant="danger" onClick={() => openActionModal('reject')}>
+                        <i className="bi bi-x-circle me-2"></i>
+                        Reject
+                      </Button>
+                    </>
+                  )}
+                  {userRole === 'CHECKER' && (
+                    <>
+                      <Button variant="success" onClick={() => openActionModal('approve')}>
+                        <i className="bi bi-check-circle me-2"></i>
+                        Approve
+                      </Button>
+                      <Button variant="warning" onClick={() => openActionModal('return')}>
+                        <i className="bi bi-arrow-return-left me-2"></i>
+                        Return to Maker
+                      </Button>
+                      <Button variant="danger" onClick={() => openActionModal('reject')}>
+                        <i className="bi bi-x-circle me-2"></i>
+                        Reject
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </Col>
+      </Row>
+
+      {error && <Alert variant="danger">{error}</Alert>}
+      {success && <Alert variant="success">{success}</Alert>}
+
+      <Row>
+        <Col lg={8}>
+          {/* Personal Information */}
+          <Card className="mb-4">
+            <Card.Header>
+              <h5 className="mb-0">Personal Information</h5>
+            </Card.Header>
+            <Card.Body>
+              <Row>
+                <Col md={6}>
+                  <Table borderless size="sm">
+                    <tbody>
+                      <tr>
+                        <td><strong>Full Name:</strong></td>
+                        <td>{application.fullName}</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Date of Birth:</strong></td>
+                        <td>{formatDate(application.dateOfBirth)}</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Gender:</strong></td>
+                        <td>{application.gender || '-'}</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Marital Status:</strong></td>
+                        <td>{application.maritalStatus || '-'}</td>
+                      </tr>
+                    </tbody>
+                  </Table>
+                </Col>
+                <Col md={6}>
+                  <Table borderless size="sm">
+                    <tbody>
+                      <tr>
+                        <td><strong>Mobile:</strong></td>
+                        <td>{application.mobileNumber}</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Email:</strong></td>
+                        <td>{application.emailAddress}</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Current Address:</strong></td>
+                        <td>{application.currentAddress}</td>
+                      </tr>
+                    </tbody>
+                  </Table>
+                </Col>
+              </Row>
+            </Card.Body>
+          </Card>
+
+          {/* Employment & Financial Details */}
+          <Card className="mb-4">
+            <Card.Header>
+              <h5 className="mb-0">Employment & Financial Details</h5>
+            </Card.Header>
+            <Card.Body>
+              <Row>
+                <Col md={6}>
+                  <Table borderless size="sm">
+                    <tbody>
+                      <tr>
+                        <td><strong>Employment Status:</strong></td>
+                        <td>{application.employmentStatus || '-'}</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Company:</strong></td>
+                        <td>{application.companyName || '-'}</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Monthly Income:</strong></td>
+                        <td>{formatCurrency(application.monthlyIncome)}</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Other Income:</strong></td>
+                        <td>{formatCurrency(application.otherIncome)}</td>
+                      </tr>
+                    </tbody>
+                  </Table>
+                </Col>
+                <Col md={6}>
+                  <Table borderless size="sm">
+                    <tbody>
+                      <tr>
+                        <td><strong>Existing EMIs:</strong></td>
+                        <td>{formatCurrency(application.existingEmis)}</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Net Income:</strong></td>
+                        <td className="text-success">
+                          <strong>
+                            {formatCurrency(
+                              (parseFloat(application.monthlyIncome || 0) + 
+                               parseFloat(application.otherIncome || 0) - 
+                               parseFloat(application.existingEmis || 0))
+                            )}
+                          </strong>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </Table>
+                </Col>
+              </Row>
+            </Card.Body>
+          </Card>
+
+          {/* Loan Details */}
+          <Card className="mb-4">
+            <Card.Header>
+              <h5 className="mb-0">Loan Details</h5>
+            </Card.Header>
+            <Card.Body>
+              <Row>
+                <Col md={6}>
+                  <Table borderless size="sm">
+                    <tbody>
+                      <tr>
+                        <td><strong>Loan Type:</strong></td>
+                        <td>{application.loanType}</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Desired Amount:</strong></td>
+                        <td><strong>{formatCurrency(application.desiredLoanAmount)}</strong></td>
+                      </tr>
+                    </tbody>
+                  </Table>
+                </Col>
+                <Col md={6}>
+                  <Table borderless size="sm">
+                    <tbody>
+                      <tr>
+                        <td><strong>Tenure:</strong></td>
+                        <td>{application.loanTenureMonths} months</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Purpose:</strong></td>
+                        <td>{application.loanPurpose || '-'}</td>
+                      </tr>
+                    </tbody>
+                  </Table>
+                </Col>
+              </Row>
+            </Card.Body>
+          </Card>
+
+          {/* Documents */}
+          <Card className="mb-4">
+            <Card.Header>
+              <h5 className="mb-0">Documents ({documents.length})</h5>
+            </Card.Header>
+            <Card.Body>
+              {documents.length === 0 ? (
+                <p className="text-muted">No documents uploaded</p>
+              ) : (
+                <Table responsive>
+                  <thead>
+                    <tr>
+                      <th>Document Type</th>
+                      <th>File Name</th>
+                      <th>Upload Date</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {documents.map((doc) => (
+                      <tr key={doc.documentId}>
+                        <td>{doc.documentType.replace('_', ' ')}</td>
+                        <td>{doc.originalFilename}</td>
+                        <td>{formatDate(doc.uploadedAt)}</td>
+                        <td>
+                          {doc.isVerified ? (
+                            <Badge bg="success">Verified</Badge>
+                          ) : (
+                            <Badge bg="warning">Pending</Badge>
+                          )}
+                        </td>
+                        <td>
+                          <Button
+                            variant="outline-primary"
+                            size="sm"
+                            onClick={() => window.open(`/api/documents/${doc.documentId}/download`)}
+                          >
+                            <i className="bi bi-download"></i>
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Table>
+              )}
+            </Card.Body>
+          </Card>
+        </Col>
+
+        <Col lg={4}>
+          {/* Application Timeline */}
+          <Card>
+            <Card.Header>
+              <h5 className="mb-0">Application Timeline</h5>
+            </Card.Header>
+            <Card.Body>
+              {history.length === 0 ? (
+                <p className="text-muted">No history available</p>
+              ) : (
+                <div className="timeline">
+                  {history.map((entry, index) => (
+                    <div key={entry.historyId} className="timeline-item">
+                      <div className="timeline-marker">
+                        <i className="bi bi-circle-fill"></i>
+                      </div>
+                      <div className="timeline-content">
+                        <h6 className="mb-1">{entry.action.replace('_', ' ')}</h6>
+                        <p className="text-muted small mb-1">
+                          by {entry.user?.fullName} • {formatDateTime(entry.actionTimestamp)}
+                        </p>
+                        {entry.comments && (
+                          <p className="small mb-0">{entry.comments}</p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card.Body>
+          </Card>
+
+          {/* Notes */}
+          {(application.makerNotes || application.checkerNotes) && (
+            <Card className="mt-4">
+              <Card.Header>
+                <h5 className="mb-0">Review Notes</h5>
+              </Card.Header>
+              <Card.Body>
+                {application.makerNotes && (
+                  <div className="mb-3">
+                    <h6>Maker Notes:</h6>
+                    <p className="text-muted">{application.makerNotes}</p>
+                  </div>
+                )}
+                {application.checkerNotes && (
+                  <div>
+                    <h6>Checker Notes:</h6>
+                    <p className="text-muted">{application.checkerNotes}</p>
+                  </div>
+                )}
+              </Card.Body>
+            </Card>
+          )}
+        </Col>
+      </Row>
+
+      {/* Action Modal */}
+      <Modal show={showActionModal} onHide={() => setShowActionModal(false)}>
+        <Modal.Header closeButton>
+          <Modal.Title>
+            {actionType === 'verify' && 'Verify and Forward'}
+            {actionType === 'approve' && 'Approve Application'}
+            {actionType === 'reject' && 'Reject Application'}
+            {actionType === 'return' && 'Return Application'}
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <Form.Group>
+            <Form.Label>
+              {actionType === 'reject' ? 'Rejection Reason *' : 'Notes'}
+            </Form.Label>
+            <Form.Control
+              as="textarea"
+              rows={4}
+              value={actionNotes}
+              onChange={(e) => setActionNotes(e.target.value)}
+              placeholder={`Enter ${actionType === 'reject' ? 'rejection reason' : 'notes'}...`}
+              required={actionType === 'reject'}
+            />
+          </Form.Group>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => setShowActionModal(false)}>
+            Cancel
+          </Button>
+          <Button
+            variant={actionType === 'reject' ? 'danger' : 'primary'}
+            onClick={handleAction}
+            disabled={actionLoading || (actionType === 'reject' && !actionNotes.trim())}
+          >
+            {actionLoading ? (
+              <>
+                <span className="spinner-border spinner-border-sm me-2"></span>
+                Processing...
+              </>
+            ) : (
+              `${actionType.charAt(0).toUpperCase() + actionType.slice(1)} Application`
+            )}
+          </Button>
+        </Modal.Footer>
+      </Modal>
+    </Container>
+  );
+};
+
+export default ApplicationDetailsPage;
+</file>
+
+<file path="src/pages/CheckerDashboardPage.jsx">
+import React, { useState, useEffect } from 'react';
+import { Container, Row, Col, Card, Button, Table, Badge, Alert } from 'react-bootstrap';
+import { Link } from 'react-router-dom';
+import { checkerAPI } from '../services/api';
+import { getUser } from '../utils/auth';
+
+const CheckerDashboardPage = () => {
+  const [applications, setApplications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const user = getUser();
+
+  useEffect(() => {
+    loadApplications();
+  }, []);
+
+  const loadApplications = async () => {
+    try {
+      const response = await checkerAPI.getPendingApplications();
+      setApplications(response.data);
+    } catch (error) {
+      setError('Failed to load applications');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getStatusBadge = (status) => {
+    const statusConfig = {
+      'PENDING_WITH_CHECKER': { variant: 'primary', text: 'Pending Approval' }
+    };
+    
+    const config = statusConfig[status] || { variant: 'secondary', text: status };
+    return <Badge bg={config.variant}>{config.text}</Badge>;
+  };
+
+  const formatCurrency = (amount) => {
+    return amount ? `₹${parseFloat(amount).toLocaleString()}` : '-';
+  };
+
+  const formatDate = (date) => {
+    return date ? new Date(date).toLocaleDateString() : '-';
+  };
+
+  const getRiskLevel = (loanAmount, monthlyIncome) => {
+    if (!loanAmount || !monthlyIncome) return 'medium';
+    
+    const loanToIncomeRatio = parseFloat(loanAmount) / (parseFloat(monthlyIncome) * 12);
+    if (loanToIncomeRatio > 5) return 'high';
+    if (loanToIncomeRatio > 3) return 'medium';
+    return 'low';
+  };
+
+  const getRiskBadge = (riskLevel) => {
+    const riskConfig = {
+      'high': { variant: 'danger', text: 'High Risk', icon: 'exclamation-triangle' },
+      'medium': { variant: 'warning', text: 'Medium Risk', icon: 'exclamation-circle' },
+      'low': { variant: 'success', text: 'Low Risk', icon: 'check-circle' }
+    };
+    
+    const config = riskConfig[riskLevel];
+    return (
+      <Badge bg={config.variant}>
+        <i className={`bi bi-${config.icon} me-1`}></i>
+        {config.text}
+      </Badge>
+    );
+  };
+
+  if (loading) {
+    return (
+      <Container className="py-4">
+        <div className="text-center">
+          <div className="spinner-border text-primary" role="status">
+            <span className="visually-hidden">Loading...</span>
+          </div>
+          <p className="mt-2">Loading applications for approval...</p>
+        </div>
+      </Container>
+    );
+  }
+
+  return (
+    <Container className="py-4">
+      <Row className="mb-4">
+        <Col>
+          <div className="d-flex justify-content-between align-items-center">
+            <div>
+              <h2>Checker Dashboard</h2>
+              <p className="text-muted">Welcome, {user?.fullName} - Final approval authority</p>
+            </div>
+            <Button variant="outline-primary" onClick={loadApplications}>
+              <i className="bi bi-arrow-clockwise me-2"></i>
+              Refresh
+            </Button>
+          </div>
+        </Col>
+      </Row>
+
+      {error && <Alert variant="danger">{error}</Alert>}
+
+      {/* Statistics Cards */}
+      <Row className="mb-4">
+        <Col md={3}>
+          <Card className="text-center">
+            <Card.Body>
+              <i className="bi bi-clipboard-check display-4 text-primary"></i>
+              <h5 className="mt-2">{applications.length}</h5>
+              <p className="text-muted mb-0">Pending Approval</p>
+            </Card.Body>
+          </Card>
+        </Col>
+        <Col md={3}>
+          <Card className="text-center">
+            <Card.Body>
+              <i className="bi bi-shield-exclamation display-4 text-danger"></i>
+              <h5 className="mt-2">
+                {applications.filter(app => getRiskLevel(app.desiredLoanAmount, app.monthlyIncome) === 'high').length}
+              </h5>
+              <p className="text-muted mb-0">High Risk</p>
+            </Card.Body>
+          </Card>
+        </Col>
+        <Col md={3}>
+          <Card className="text-center">
+            <Card.Body>
+              <i className="bi bi-currency-rupee display-4 text-success"></i>
+              <h5 className="mt-2">
+                ₹{applications.reduce((total, app) => total + parseFloat(app.desiredLoanAmount || 0), 0).toLocaleString()}
+              </h5>
+              <p className="text-muted mb-0">Total Value</p>
+            </Card.Body>
+          </Card>
+        </Col>
+        <Col md={3}>
+          <Card className="text-center">
+            <Card.Body>
+              <i className="bi bi-award display-4 text-warning"></i>
+              <h5 className="mt-2">92%</h5>
+              <p className="text-muted mb-0">Approval Rate</p>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
+
+      {/* Applications for Approval */}
+      <Card>
+        <Card.Header>
+          <div className="d-flex justify-content-between align-items-center">
+            <h5 className="mb-0">Applications for Final Approval</h5>
+            <small className="text-muted">
+              {applications.length} applications awaiting decision
+            </small>
+          </div>
+        </Card.Header>
+        <Card.Body>
+          {applications.length === 0 ? (
+            <div className="text-center py-5">
+              <i className="bi bi-check-circle display-1 text-success"></i>
+              <h4 className="mt-3">All Applications Reviewed!</h4>
+              <p className="text-muted">No applications pending final approval at the moment.</p>
+            </div>
+          ) : (
+            <Table responsive hover>
+              <thead>
+                <tr>
+                  <th>Application ID</th>
+                  <th>Applicant</th>
+                  <th>Loan Details</th>
+                  <th>Income</th>
+                  <th>Risk Level</th>
+                  <th>Maker Review</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {applications
+                  .sort((a, b) => {
+                    // Sort by risk level first (high risk first), then by maker processed date
+                    const riskOrder = { 'high': 3, 'medium': 2, 'low': 1 };
+                    const aRisk = getRiskLevel(a.desiredLoanAmount, a.monthlyIncome);
+                    const bRisk = getRiskLevel(b.desiredLoanAmount, b.monthlyIncome);
+                    
+                    if (riskOrder[aRisk] !== riskOrder[bRisk]) {
+                      return riskOrder[bRisk] - riskOrder[aRisk];
+                    }
+                    
+                    return new Date(a.makerProcessedAt) - new Date(b.makerProcessedAt);
+                  })
+                  .map((app) => (
+                    <tr key={app.applicationId}>
+                      <td>
+                        <strong>#{app.applicationId}</strong>
+                      </td>
+                      <td>
+                        <div>
+                          <strong>{app.fullName}</strong>
+                          <br />
+                          <small className="text-muted">{app.emailAddress}</small>
+                        </div>
+                      </td>
+                      <td>
+                        <div>
+                          <strong>{app.loanType}</strong>
+                          <br />
+                          <small className="text-muted">{formatCurrency(app.desiredLoanAmount)}</small>
+                        </div>
+                      </td>
+                      <td>
+                        <div>
+                          <strong>{formatCurrency(app.monthlyIncome)}</strong>
+                          <br />
+                          <small className="text-muted">Monthly</small>
+                        </div>
+                      </td>
+                      <td>{getRiskBadge(getRiskLevel(app.desiredLoanAmount, app.monthlyIncome))}</td>
+                      <td>
+                        <div>
+                          <small className="text-success">
+                            <i className="bi bi-check-circle me-1"></i>
+                            Verified
+                          </small>
+                          <br />
+                          <small className="text-muted">{formatDate(app.makerProcessedAt)}</small>
+                        </div>
+                      </td>
+                      <td>{getStatusBadge(app.status)}</td>
+                      <td>
+                        <Link 
+                          to={`/checker/application/${app.applicationId}`}
+                          className="btn btn-primary btn-sm"
+                        >
+                          <i className="bi bi-clipboard-check me-1"></i>
+                          Review
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </Table>
+          )}
+        </Card.Body>
+      </Card>
+
+      {/* Decision Guidelines */}
+      <Row className="mt-4">
+        <Col md={4}>
+          <Card>
+            <Card.Body>
+              <h6>Approval Guidelines</h6>
+              <p className="text-muted">Review the latest approval criteria and risk assessment guidelines.</p>
+              <Button variant="outline-success" size="sm">
+                <i className="bi bi-shield-check me-2"></i>
+                View Guidelines
+              </Button>
+            </Card.Body>
+          </Card>
+        </Col>
+        <Col md={4}>
+          <Card>
+            <Card.Body>
+              <h6>Risk Assessment</h6>
+              <p className="text-muted">Tools and metrics for evaluating loan application risk.</p>
+              <Button variant="outline-warning" size="sm">
+                <i className="bi bi-graph-up me-2"></i>
+                Risk Calculator
+              </Button>
+            </Card.Body>
+          </Card>
+        </Col>
+        <Col md={4}>
+          <Card>
+            <Card.Body>
+              <h6>Escalation</h6>
+              <p className="text-muted">Need to escalate a complex application decision?</p>
+              <Button variant="outline-danger" size="sm">
+                <i className="bi bi-arrow-up-circle me-2"></i>
+                Escalate
+              </Button>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
+    </Container>
+  );
+};
+
+export default CheckerDashboardPage;
+</file>
+
+<file path="src/pages/HomePage.css">
+/* HomePage.css - Professional Homepage with Custom Header */
+
+/* Custom Header Styles */
+.custom-header {
+  background-color: #36454f !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.custom-header .navbar-brand {
+  color: #ffffff !important;
+  font-weight: 600;
+  font-size: 1.3rem;
+}
+
+.custom-header .navbar-brand:hover {
+  color: #f8f9fa !important;
+}
+
+.custom-header .nav-link {
+  color: rgba(255, 255, 255, 0.9) !important;
+  font-weight: 500;
+}
+
+.custom-header .nav-link:hover {
+  color: #ffffff !important;
+}
+
+.custom-header .dropdown-toggle {
+  border-color: rgba(255, 255, 255, 0.3) !important;
+}
+
+.custom-header .dropdown-toggle:hover {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+  border-color: rgba(255, 255, 255, 0.5) !important;
+}
+
+.homepage {
+  min-height: 100vh;
+}
+
+.hero-section {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  background: linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #ffffff 100%);
+}
+
+.hero-content {
+  position: relative;
+  z-index: 2;
+  color: white;
+  text-align: center;
+}
+
+.hero-title {
+  font-size: 3.5rem;
+  font-weight: 700;
+  margin-bottom: 1.5rem;
+  color: #ffffff;
+  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+  animation: fadeInUp 1s ease-out;
+}
+
+.hero-subtitle {
+  font-size: 1.3rem;
+  font-weight: 300;
+  margin-bottom: 2.5rem;
+  max-width: 700px;
+  margin-left: auto;
+  margin-right: auto;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.95);
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.2);
+  animation: fadeInUp 1s ease-out 0.3s both;
+}
+
+.hero-buttons {
+  animation: fadeInUp 1s ease-out 0.6s both;
+}
+
+.cta-button {
+  padding: 12px 30px;
+  font-weight: 600;
+  border-radius: 50px;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+  margin: 0.5rem;
+}
+
+.cta-button:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+}
+
+.btn-primary.cta-button {
+  background: linear-gradient(45deg, #1e3c72, #2a5298);
+  border: none;
+}
+
+.btn-primary.cta-button:hover {
+  background: linear-gradient(45deg, #2a5298, #1e3c72);
+}
+
+.btn-outline-light.cta-button {
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px);
+}
+
+.btn-outline-light.cta-button:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: white;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Card hover effects for features section */
+.card-hover {
+  transition: all 0.3s ease;
+  border: none;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.card-hover:hover {
+  transform: translateY(-10px);
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .hero-title {
+    font-size: 2.5rem;
+  }
+  
+  .hero-subtitle {
+    font-size: 1.1rem;
+    padding: 0 1rem;
+  }
+  
+  .cta-button {
+    display: block;
+    width: 80%;
+    margin: 0.5rem auto;
+  }
+  
+  .shape {
+    display: none; /* Hide floating shapes on mobile for better performance */
+  }
+}
+
+@media (max-width: 576px) {
+  .hero-title {
+    font-size: 2rem;
+  }
+  
+  .hero-subtitle {
+    font-size: 1rem;
+  }
+}
+
+/* Section Titles and Subtitles */
+.section-title {
+  font-size: 2.5rem;
+  font-weight: 700;
+  background: linear-gradient(45deg, #667eea, #764ba2);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 1rem;
+}
+
+.section-subtitle {
+  font-size: 1.2rem;
+  color: #6c757d;
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+/* Flip Card Styles */
+.flip-card {
+  background-color: transparent;
+  width: 100%;
+  height: 250px;
+  perspective: 1000px;
+  margin-bottom: 2rem;
+}
+
+.flip-card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  text-align: center;
+  transition: transform 0.8s;
+  transform-style: preserve-3d;
+  cursor: pointer;
+}
+
+.flip-card:hover .flip-card-inner {
+  transform: rotateY(180deg);
+}
+
+.flip-card-front, .flip-card-back {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  border-radius: 15px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 2rem;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+}
+
+.flip-card-front {
+  background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.flip-card-back {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  transform: rotateY(180deg);
+}
+
+.flip-card-front h5 {
+  font-size: 1.3rem;
+  font-weight: 600;
+  margin-bottom: 1rem;
+  color: #333;
+}
+
+.flip-card-front p {
+  color: #6c757d;
+  font-size: 0.95rem;
+}
+
+.flip-card-back h5 {
+  font-size: 1.3rem;
+  font-weight: 600;
+  margin-bottom: 1rem;
+  color: white;
+}
+
+.flip-card-back p {
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+/* Product Cards */
+.product-card {
+  transition: all 0.3s ease;
+  border: none;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+  border-radius: 15px;
+  overflow: hidden;
+  position: relative;
+}
+
+.product-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(45deg, #667eea, #764ba2);
+  transform: scaleX(0);
+  transition: transform 0.3s ease;
+}
+
+.product-card:hover::before {
+  transform: scaleX(1);
+}
+
+.product-card:hover {
+  transform: translateY(-10px);
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+}
+
+.rate-badge {
+  background: linear-gradient(45deg, #43e97b, #38d9a9);
+  color: white;
+  padding: 0.5rem 1rem;
+  border-radius: 25px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  display: inline-block;
+}
+
+.amount-text {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #333;
+}
+
+.learn-more-btn {
+  border-radius: 25px;
+  padding: 0.5rem 1.5rem;
+  font-weight: 600;
+  transition: all 0.3s ease;
+}
+
+.learn-more-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+}
+
+/* Custom color for purple text */
+.text-purple {
+  color: #6f42c1 !important;
+}
+
+/* Animation delays for flip cards */
+.flip-card:nth-child(1) {
+  animation: fadeInUp 0.6s ease-out 0.1s both;
+}
+
+.flip-card:nth-child(2) {
+  animation: fadeInUp 0.6s ease-out 0.2s both;
+}
+
+.flip-card:nth-child(3) {
+  animation: fadeInUp 0.6s ease-out 0.3s both;
+}
+
+.flip-card:nth-child(4) {
+  animation: fadeInUp 0.6s ease-out 0.4s both;
+}
+
+.flip-card:nth-child(5) {
+  animation: fadeInUp 0.6s ease-out 0.5s both;
+}
+
+.flip-card:nth-child(6) {
+  animation: fadeInUp 0.6s ease-out 0.6s both;
+}
+
+/* Product card animations */
+.product-card:nth-child(1) {
+  animation: fadeInUp 0.6s ease-out 0.1s both;
+}
+
+.product-card:nth-child(2) {
+  animation: fadeInUp 0.6s ease-out 0.2s both;
+}
+
+.product-card:nth-child(3) {
+  animation: fadeInUp 0.6s ease-out 0.3s both;
+}
+
+.product-card:nth-child(4) {
+  animation: fadeInUp 0.6s ease-out 0.4s both;
+}
+
+/* Additional animations for page elements */
+.features-section {
+  animation: fadeIn 1s ease-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Smooth scrolling enhancement */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Custom scrollbar for webkit browsers */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(45deg, #667eea, #764ba2);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(45deg, #764ba2, #667eea);
+}
+
+/* Workflow Cards */
+.workflow-card .flip-card-front {
+  position: relative;
+}
+
+.step-number {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  width: 40px;
+  height: 40px;
+  background: linear-gradient(45deg, #667eea, #764ba2);
+  color: white;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  font-size: 1.2rem;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+}
+
+/* Statistics Section */
+.stats-section {
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(67, 233, 123, 0.1) 100%);
+  border-radius: 20px;
+  margin: 2rem 0;
+}
+
+.stat-card {
+  padding: 2rem 1rem;
+  background: white;
+  border-radius: 15px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
+  margin: 1rem 0;
+}
+
+.stat-card:hover {
+  transform: translateY(-10px);
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+}
+
+.stat-number {
+  font-size: 2.5rem;
+  font-weight: 700;
+  background: linear-gradient(45deg, #667eea, #764ba2);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 0.5rem;
+  animation: countUp 2s ease-out;
+}
+
+.stat-label {
+  font-size: 1rem;
+  color: #6c757d;
+  font-weight: 500;
+  margin: 0;
+}
+
+@keyframes countUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Testimonials */
+.testimonial-card {
+  background: white;
+  border-radius: 15px;
+  padding: 2rem;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+}
+
+.testimonial-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(45deg, #667eea, #764ba2);
+  transform: scaleX(0);
+  transition: transform 0.3s ease;
+}
+
+.testimonial-card:hover::before {
+  transform: scaleX(1);
+}
+
+.testimonial-card:hover {
+  transform: translateY(-10px);
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+}
+
+.testimonial-content {
+  text-align: center;
+}
+
+.testimonial-content p {
+  font-style: italic;
+  font-size: 1.1rem;
+  line-height: 1.6;
+  color: #333;
+  margin-bottom: 1.5rem;
+}
+
+.testimonial-author {
+  margin-top: 1rem;
+}
+
+.testimonial-author strong {
+  display: block;
+  color: #333;
+  font-size: 1.1rem;
+  margin-bottom: 0.25rem;
+}
+
+.testimonial-author small {
+  font-size: 0.9rem;
+}
+
+/* Enhanced animations for new sections */
+.stat-card:nth-child(1) {
+  animation: fadeInUp 0.6s ease-out 0.1s both;
+}
+
+.stat-card:nth-child(2) {
+  animation: fadeInUp 0.6s ease-out 0.2s both;
+}
+
+.stat-card:nth-child(3) {
+  animation: fadeInUp 0.6s ease-out 0.3s both;
+}
+
+.stat-card:nth-child(4) {
+  animation: fadeInUp 0.6s ease-out 0.4s both;
+}
+
+.testimonial-card:nth-child(1) {
+  animation: fadeInUp 0.6s ease-out 0.1s both;
+}
+
+.testimonial-card:nth-child(2) {
+  animation: fadeInUp 0.6s ease-out 0.2s both;
+}
+
+.testimonial-card:nth-child(3) {
+  animation: fadeInUp 0.6s ease-out 0.3s both;
+}
+
+/* Responsive adjustments for new sections */
+@media (max-width: 768px) {
+  .step-number {
+    width: 35px;
+    height: 35px;
+    font-size: 1rem;
+    top: 10px;
+    right: 10px;
+  }
+  
+  .stat-number {
+    font-size: 2rem;
+  }
+  
+  .testimonial-card {
+    padding: 1.5rem;
+  }
+  
+  .testimonial-content p {
+    font-size: 1rem;
+  }
+}
+
+@media (max-width: 576px) {
+  .stat-number {
+    font-size: 1.8rem;
+  }
+  
+  .testimonial-card {
+    padding: 1rem;
+  }
+}
+</file>
+
+<file path="src/pages/HomePage.jsx">
+import React from 'react';
+import { Container, Row, Col, Card, Button } from 'react-bootstrap';
+import { Link } from 'react-router-dom';
+import { isAuthenticated } from '../utils/auth';
+import './HomePage.css';
+
+const HomePage = () => {
+  return (
+    <div className="homepage">
+      {/* Animated Hero Section */}
+      <div className="hero-section">
+        <Container className="hero-content">
+          <Row className="text-center">
+            <Col>
+              <h1 className="hero-title">Streamline Your Loan Origination</h1>
+              <p className="hero-subtitle">
+                Simplify loan applications, accelerate approvals, and manage your lending process with our comprehensive origination system.
+              </p>
+              <div className="hero-buttons">
+                {!isAuthenticated() ? (
+                  <>
+                    <Link to="/register">
+                      <Button variant="primary" size="lg" className="me-3 cta-button">
+                        Start Your Application
+                      </Button>
+                    </Link>
+                    <Link to="/login">
+                      <Button variant="outline-light" size="lg" className="cta-button">
+                        Access Your Account
+                      </Button>
+                    </Link>
+                  </>
+                ) : (
+                  <Link to="/dashboard">
+                    <Button variant="primary" size="lg" className="cta-button">
+                      Go to Dashboard
+                    </Button>
+                  </Link>
+                )}
+              </div>
+            </Col>
+          </Row>
+        </Container>
+      </div>
+
+      {/* Features Section */}
+      <Container className="py-5">
+
+      <Row className="mb-5">
+        <Col md={4} className="mb-4">
+          <div className="flip-card">
+            <div className="flip-card-inner">
+              <div className="flip-card-front">
+                <i className="bi bi-person-plus display-4 text-primary mb-3"></i>
+                <h5>Apply for Loan</h5>
+                <p>Submit your loan application with required documents</p>
+              </div>
+              <div className="flip-card-back">
+                <h5>Apply for Loan</h5>
+                <p>Submit your loan application with all required documents and track its progress in real-time.</p>
+                <i className="bi bi-file-earmark-text display-6 text-white"></i>
+              </div>
+            </div>
+          </div>
+        </Col>
+        <Col md={4} className="mb-4">
+          <div className="flip-card">
+            <div className="flip-card-inner">
+              <div className="flip-card-front">
+                <i className="bi bi-check-circle display-4 text-success mb-3"></i>
+                <h5>Maker Verification</h5>
+                <p>First-level verification and document validation</p>
+              </div>
+              <div className="flip-card-back">
+                <h5>Maker Verification</h5>
+                <p>First-level verification of loan applications with document validation and data review.</p>
+                <i className="bi bi-clipboard-check display-6 text-white"></i>
+              </div>
+            </div>
+          </div>
+        </Col>
+        <Col md={4} className="mb-4">
+          <div className="flip-card">
+            <div className="flip-card-inner">
+              <div className="flip-card-front">
+                <i className="bi bi-award display-4 text-warning mb-3"></i>
+                <h5>Checker Approval</h5>
+                <p>Final approval with comprehensive review</p>
+              </div>
+              <div className="flip-card-back">
+                <h5>Checker Approval</h5>
+                <p>Final approval process with comprehensive review and decision-making authority.</p>
+                <i className="bi bi-patch-check display-6 text-white"></i>
+              </div>
+            </div>
+          </div>
+        </Col>
+      </Row>
+
+      {/* Why Choose LoanFlow Section */}
+      <Row className="text-center mb-5">
+        <Col>
+          <h2 className="section-title mb-2">Why Choose LoanFlow?</h2>
+          <p className="section-subtitle mb-5">
+            We've revolutionized the lending process with cutting-edge technology and customer-first approach.
+          </p>
+        </Col>
+      </Row>
+
+      <Row className="mb-5">
+        <Col lg={4} md={6} className="mb-4">
+          <div className="flip-card">
+            <div className="flip-card-inner">
+              <div className="flip-card-front">
+                <i className="bi bi-shield-check display-4 text-primary mb-3"></i>
+                <h5>Secure Processing</h5>
+                <p>Bank-grade security with end-to-end encryption</p>
+              </div>
+              <div className="flip-card-back">
+                <h5>Secure Processing</h5>
+                <p>Bank-grade security with end-to-end encryption for all your financial data.</p>
+                <i className="bi bi-lock-fill display-6 text-white"></i>
+              </div>
+            </div>
+          </div>
+        </Col>
+        <Col lg={4} md={6} className="mb-4">
+          <div className="flip-card">
+            <div className="flip-card-inner">
+              <div className="flip-card-front">
+                <i className="bi bi-lightning-charge display-4 text-success mb-3"></i>
+                <h5>Fast Approval</h5>
+                <p>Get approved in as little as 24 hours</p>
+              </div>
+              <div className="flip-card-back">
+                <h5>Fast Approval</h5>
+                <p>Get your loan approved in as little as 24 hours with our streamlined process.</p>
+                <i className="bi bi-stopwatch display-6 text-white"></i>
+              </div>
+            </div>
+          </div>
+        </Col>
+        <Col lg={4} md={6} className="mb-4">
+          <div className="flip-card">
+            <div className="flip-card-inner">
+              <div className="flip-card-front">
+                <i className="bi bi-ui-checks display-4 text-info mb-3"></i>
+                <h5>Easy Application</h5>
+                <p>Simple, step-by-step process</p>
+              </div>
+              <div className="flip-card-back">
+                <h5>Easy Application</h5>
+                <p>Simple, step-by-step application process with real-time status updates.</p>
+                <i className="bi bi-check2-circle display-6 text-white"></i>
+              </div>
+            </div>
+          </div>
+        </Col>
+        <Col lg={4} md={6} className="mb-4">
+          <div className="flip-card">
+            <div className="flip-card-inner">
+              <div className="flip-card-front">
+                <i className="bi bi-people display-4 text-warning mb-3"></i>
+                <h5>Expert Support</h5>
+                <p>Dedicated loan specialists</p>
+              </div>
+              <div className="flip-card-back">
+                <h5>Expert Support</h5>
+                <p>Dedicated loan specialists to guide you through every step.</p>
+                <i className="bi bi-headset display-6 text-white"></i>
+              </div>
+            </div>
+          </div>
+        </Col>
+        <Col lg={4} md={6} className="mb-4">
+          <div className="flip-card">
+            <div className="flip-card-inner">
+              <div className="flip-card-front">
+                <i className="bi bi-folder-check display-4 text-danger mb-3"></i>
+                <h5>Document Management</h5>
+                <p>Secure document storage</p>
+              </div>
+              <div className="flip-card-back">
+                <h5>Document Management</h5>
+                <p>Upload and manage all your documents securely in one place.</p>
+                <i className="bi bi-cloud-upload display-6 text-white"></i>
+              </div>
+            </div>
+          </div>
+        </Col>
+        <Col lg={4} md={6} className="mb-4">
+          <div className="flip-card">
+            <div className="flip-card-inner">
+              <div className="flip-card-front">
+                <i className="bi bi-graph-up display-4 text-purple mb-3"></i>
+                <h5>Competitive Rates</h5>
+                <p>Best interest rates for you</p>
+              </div>
+              <div className="flip-card-back">
+                <h5>Competitive Rates</h5>
+                <p>Get the best interest rates tailored to your financial profile.</p>
+                <i className="bi bi-percent display-6 text-white"></i>
+              </div>
+            </div>
+          </div>
+        </Col>
+      </Row>
+
+      {/* Our Loan Products Section */}
+      <Row className="text-center mb-5 mt-5">
+        <Col>
+          <h2 className="section-title mb-2">Our Loan Products</h2>
+          <p className="section-subtitle mb-5">
+            Choose from our comprehensive range of loan products designed for every need.
+          </p>
+        </Col>
+      </Row>
+
+      <Row className="mb-5">
+        <Col lg={3} md={6} className="mb-4">
+          <Card className="h-100 product-card">
+            <Card.Body className="text-center">
+              <i className="bi bi-person-circle display-4 text-primary mb-3"></i>
+              <Card.Title>Personal Loan</Card.Title>
+              <div className="rate-badge mb-3">From 8.5% APR</div>
+              <div className="amount-text mb-3">Up to ₹50 Lakhs</div>
+              <Button variant="outline-primary" className="learn-more-btn">
+                Learn More
+              </Button>
+            </Card.Body>
+          </Card>
+        </Col>
+        <Col lg={3} md={6} className="mb-4">
+          <Card className="h-100 product-card">
+            <Card.Body className="text-center">
+              <i className="bi bi-house-door display-4 text-success mb-3"></i>
+              <Card.Title>Home Loan</Card.Title>
+              <div className="rate-badge mb-3">From 7.2% APR</div>
+              <div className="amount-text mb-3">Up to ₹5 Crores</div>
+              <Button variant="outline-success" className="learn-more-btn">
+                Learn More
+              </Button>
+            </Card.Body>
+          </Card>
+        </Col>
+        <Col lg={3} md={6} className="mb-4">
+          <Card className="h-100 product-card">
+            <Card.Body className="text-center">
+              <i className="bi bi-car-front display-4 text-info mb-3"></i>
+              <Card.Title>Car Loan</Card.Title>
+              <div className="rate-badge mb-3">From 7.8% APR</div>
+              <div className="amount-text mb-3">Up to ₹1 Crore</div>
+              <Button variant="outline-info" className="learn-more-btn">
+                Learn More
+              </Button>
+            </Card.Body>
+          </Card>
+        </Col>
+        <Col lg={3} md={6} className="mb-4">
+          <Card className="h-100 product-card">
+            <Card.Body className="text-center">
+              <i className="bi bi-briefcase display-4 text-warning mb-3"></i>
+              <Card.Title>Business Loan</Card.Title>
+              <div className="rate-badge mb-3">From 9.2% APR</div>
+              <div className="amount-text mb-3">Up to ₹2 Crores</div>
+              <Button variant="outline-warning" className="learn-more-btn">
+                Learn More
+              </Button>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
+
+
+      {/* Features Section */}
+      <Row className="text-center mb-5 mt-5">
+        <Col>
+          <h2 className="section-title mb-2">Platform Features</h2>
+          <p className="section-subtitle mb-5">
+            Discover the powerful features that make our loan origination system stand out.
+          </p>
+        </Col>
+      </Row>
+
+      <Row className="mb-5">
+        <Col lg={4} md={6} className="mb-4">
+          <div className="flip-card">
+            <div className="flip-card-inner">
+              <div className="flip-card-front">
+                <i className="bi bi-ui-checks-grid display-4 text-primary mb-3"></i>
+                <h5>Multi-step Application</h5>
+                <p>Comprehensive loan application form</p>
+              </div>
+              <div className="flip-card-back">
+                <h5>Multi-step Application</h5>
+                <p>User-friendly multi-step loan application form with progress tracking and validation at each step.</p>
+                <i className="bi bi-list-check display-6 text-white"></i>
+              </div>
+            </div>
+          </div>
+        </Col>
+        <Col lg={4} md={6} className="mb-4">
+          <div className="flip-card">
+            <div className="flip-card-inner">
+              <div className="flip-card-front">
+                <i className="bi bi-cloud-upload display-4 text-success mb-3"></i>
+                <h5>Document Upload</h5>
+                <p>Secure document management system</p>
+              </div>
+              <div className="flip-card-back">
+                <h5>Document Upload</h5>
+                <p>Secure document upload and verification system with automatic format validation and storage.</p>
+                <i className="bi bi-file-earmark-check display-6 text-white"></i>
+              </div>
+            </div>
+          </div>
+        </Col>
+        <Col lg={4} md={6} className="mb-4">
+          <div className="flip-card">
+            <div className="flip-card-inner">
+              <div className="flip-card-front">
+                <i className="bi bi-person-gear display-4 text-info mb-3"></i>
+                <h5>Role-based Access</h5>
+                <p>Secure user role management</p>
+              </div>
+              <div className="flip-card-back">
+                <h5>Role-based Access</h5>
+                <p>Advanced role-based access control ensuring users only see relevant features and data.</p>
+                <i className="bi bi-shield-lock display-6 text-white"></i>
+              </div>
+            </div>
+          </div>
+        </Col>
+        <Col lg={4} md={6} className="mb-4">
+          <div className="flip-card">
+            <div className="flip-card-inner">
+              <div className="flip-card-front">
+                <i className="bi bi-activity display-4 text-warning mb-3"></i>
+                <h5>Real-time Tracking</h5>
+                <p>Live application status updates</p>
+              </div>
+              <div className="flip-card-back">
+                <h5>Real-time Tracking</h5>
+                <p>Real-time status tracking with instant notifications and progress updates throughout the process.</p>
+                <i className="bi bi-broadcast display-6 text-white"></i>
+              </div>
+            </div>
+          </div>
+        </Col>
+        <Col lg={4} md={6} className="mb-4">
+          <div className="flip-card">
+            <div className="flip-card-inner">
+              <div className="flip-card-front">
+                <i className="bi bi-journal-text display-4 text-danger mb-3"></i>
+                <h5>Audit Trail</h5>
+                <p>Complete transaction history</p>
+              </div>
+              <div className="flip-card-back">
+                <h5>Audit Trail</h5>
+                <p>Comprehensive audit trail and history tracking for compliance and transparency.</p>
+                <i className="bi bi-clock-history display-6 text-white"></i>
+              </div>
+            </div>
+          </div>
+        </Col>
+      </Row>
+
+      {/* Workflow Section */}
+      <Row className="text-center mb-5 mt-5">
+        <Col>
+          <h2 className="section-title mb-2">Application Workflow</h2>
+          <p className="section-subtitle mb-5">
+            Follow our streamlined 4-step process for quick and efficient loan processing.
+          </p>
+        </Col>
+      </Row>
+
+      <Row className="mb-5">
+        <Col lg={3} md={6} className="mb-4">
+          <div className="flip-card workflow-card">
+            <div className="flip-card-inner">
+              <div className="flip-card-front">
+                <div className="step-number">1</div>
+                <i className="bi bi-person-plus display-4 text-primary mb-3"></i>
+                <h5>Submit Application</h5>
+                <p>Applicant submits loan application</p>
+              </div>
+              <div className="flip-card-back">
+                <h5>Step 1: Submit</h5>
+                <p>Applicant fills out the comprehensive loan application form with personal and financial details, uploads required documents.</p>
+                <i className="bi bi-send display-6 text-white"></i>
+              </div>
+            </div>
+          </div>
+        </Col>
+        <Col lg={3} md={6} className="mb-4">
+          <div className="flip-card workflow-card">
+            <div className="flip-card-inner">
+              <div className="flip-card-front">
+                <div className="step-number">2</div>
+                <i className="bi bi-search display-4 text-info mb-3"></i>
+                <h5>Maker Review</h5>
+                <p>Maker verifies documents and data</p>
+              </div>
+              <div className="flip-card-back">
+                <h5>Step 2: Review</h5>
+                <p>Maker performs initial verification, validates documents, checks data accuracy, and conducts preliminary assessment.</p>
+                <i className="bi bi-clipboard-data display-6 text-white"></i>
+              </div>
+            </div>
+          </div>
+        </Col>
+        <Col lg={3} md={6} className="mb-4">
+          <div className="flip-card workflow-card">
+            <div className="flip-card-inner">
+              <div className="flip-card-front">
+                <div className="step-number">3</div>
+                <i className="bi bi-clipboard-check display-4 text-warning mb-3"></i>
+                <h5>Checker Approval</h5>
+                <p>Checker makes final decision</p>
+              </div>
+              <div className="flip-card-back">
+                <h5>Step 3: Approve</h5>
+                <p>Checker conducts final review, makes approval decision based on risk assessment and company policies.</p>
+                <i className="bi bi-award display-6 text-white"></i>
+              </div>
+            </div>
+          </div>
+        </Col>
+        <Col lg={3} md={6} className="mb-4">
+          <div className="flip-card workflow-card">
+            <div className="flip-card-inner">
+              <div className="flip-card-front">
+                <div className="step-number">4</div>
+                <i className="bi bi-check-circle display-4 text-success mb-3"></i>
+                <h5>Final Status</h5>
+                <p>Application approved or rejected</p>
+              </div>
+              <div className="flip-card-back">
+                <h5>Step 4: Complete</h5>
+                <p>Final decision communicated to applicant with detailed feedback and next steps for loan disbursement or reapplication.</p>
+                <i className="bi bi-flag display-6 text-white"></i>
+              </div>
+            </div>
+          </div>
+        </Col>
+      </Row>
+
+      {/* Statistics Section */}
+      <Row className="text-center mb-5 mt-5 py-5 stats-section">
+        <Col>
+          <h2 className="section-title mb-2">Our Impact</h2>
+          <p className="section-subtitle mb-5">
+            Numbers that speak for our excellence and customer satisfaction.
+          </p>
+        </Col>
+      </Row>
+
+      <Row className="mb-5 text-center">
+        <Col md={3} className="mb-4">
+          <div className="stat-card">
+            <i className="bi bi-people display-4 text-primary mb-3"></i>
+            <h3 className="stat-number">50,000+</h3>
+            <p className="stat-label">Happy Customers</p>
+          </div>
+        </Col>
+        <Col md={3} className="mb-4">
+          <div className="stat-card">
+            <i className="bi bi-currency-rupee display-4 text-success mb-3"></i>
+            <h3 className="stat-number">₹500 Cr+</h3>
+            <p className="stat-label">Loans Disbursed</p>
+          </div>
+        </Col>
+        <Col md={3} className="mb-4">
+          <div className="stat-card">
+            <i className="bi bi-clock display-4 text-info mb-3"></i>
+            <h3 className="stat-number">24 Hours</h3>
+            <p className="stat-label">Average Approval Time</p>
+          </div>
+        </Col>
+        <Col md={3} className="mb-4">
+          <div className="stat-card">
+            <i className="bi bi-star-fill display-4 text-warning mb-3"></i>
+            <h3 className="stat-number">4.9/5</h3>
+            <p className="stat-label">Customer Rating</p>
+          </div>
+        </Col>
+      </Row>
+
+      {/* Testimonials Section */}
+      <Row className="text-center mb-5 mt-5">
+        <Col>
+          <h2 className="section-title mb-2">What Our Customers Say</h2>
+          <p className="section-subtitle mb-5">
+            Real experiences from real customers who trusted us with their financial needs.
+          </p>
+        </Col>
+      </Row>
+
+      <Row className="mb-5">
+        <Col lg={4} md={6} className="mb-4">
+          <div className="testimonial-card">
+            <div className="testimonial-content">
+              <i className="bi bi-quote display-4 text-primary mb-3"></i>
+              <p>"LoanFlow made my home loan process incredibly smooth. Got approved in just 18 hours!"</p>
+              <div className="testimonial-author">
+                <strong>Priya Sharma</strong>
+                <small className="text-muted">Home Loan Customer</small>
+              </div>
+            </div>
+          </div>
+        </Col>
+        <Col lg={4} md={6} className="mb-4">
+          <div className="testimonial-card">
+            <div className="testimonial-content">
+              <i className="bi bi-quote display-4 text-success mb-3"></i>
+              <p>"Excellent customer service and competitive rates. Highly recommend for business loans."</p>
+              <div className="testimonial-author">
+                <strong>Rajesh Kumar</strong>
+                <small className="text-muted">Business Loan Customer</small>
+              </div>
+            </div>
+          </div>
+        </Col>
+        <Col lg={4} md={6} className="mb-4">
+          <div className="testimonial-card">
+            <div className="testimonial-content">
+              <i className="bi bi-quote display-4 text-info mb-3"></i>
+              <p>"The digital process is amazing. No paperwork hassles, everything online and transparent."</p>
+              <div className="testimonial-author">
+                <strong>Anita Patel</strong>
+                <small className="text-muted">Personal Loan Customer</small>
+              </div>
+            </div>
+          </div>
+        </Col>
+      </Row>
+      </Container>
+    </div>
+  );
+};
+
+export default HomePage;
+</file>
+
+<file path="src/pages/LoanApplicationPage.jsx">
+import React, { useState, useEffect } from 'react';
+import { Container, Row, Col, Card, Form, Button, Alert, ProgressBar } from 'react-bootstrap';
+import { useNavigate, useParams } from 'react-router-dom';
+import { loanAPI } from '../services/api';
+import PersonalInfoStep from '../components/LoanApplicationForm/PersonalInfoStep';
+import ContactInfoStep from '../components/LoanApplicationForm/ContactInfoStep';
+import EmploymentStep from '../components/LoanApplicationForm/EmploymentStep';
+import FinancialStep from '../components/LoanApplicationForm/FinancialStep';
+import LoanDetailsStep from '../components/LoanApplicationForm/LoanDetailsStep';
+import DocumentUploadStep from '../components/LoanApplicationForm/DocumentUploadStep';
+import ReviewStep from '../components/LoanApplicationForm/ReviewStep';
+
+const LoanApplicationPage = () => {
+  const [currentStep, setCurrentStep] = useState(1);
+  const [formData, setFormData] = useState({
+    // Personal Information
+    fullName: '',
+    dateOfBirth: '',
+    gender: '',
+    maritalStatus: '',
+    nationality: '',
+    currentAddress: '',
+    permanentAddress: '',
+    
+    // Contact Information
+    mobileNumber: '',
+    emailAddress: '',
+    
+    // Employment Details
+    employmentStatus: '',
+    companyName: '',
+    occupation: '',
+    dateOfJoining: '',
+    workAddress: '',
+    
+    // Financial Details
+    monthlyIncome: '',
+    otherIncome: '',
+    existingEmis: '',
+    bankAccountDetails: '',
+    
+    // Loan Details
+    loanType: '',
+    desiredLoanAmount: '',
+    loanTenureMonths: '',
+    loanPurpose: ''
+  });
+  
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [applicationId, setApplicationId] = useState(null);
+  const navigate = useNavigate();
+  const { id } = useParams();
+
+  const steps = [
+    { number: 1, title: 'Personal Info', component: PersonalInfoStep },
+    { number: 2, title: 'Contact Info', component: ContactInfoStep },
+    { number: 3, title: 'Employment', component: EmploymentStep },
+    { number: 4, title: 'Financial', component: FinancialStep },
+    { number: 5, title: 'Loan Details', component: LoanDetailsStep },
+    { number: 6, title: 'Documents', component: DocumentUploadStep },
+    { number: 7, title: 'Review', component: ReviewStep }
+  ];
+
+  useEffect(() => {
+    if (id) {
+      loadApplication(id);
+    }
+  }, [id]);
+
+  const loadApplication = async (applicationId) => {
+    try {
+      const response = await loanAPI.getApplication(applicationId);
+      setFormData(response.data);
+      setApplicationId(applicationId);
+    } catch (error) {
+      setError('Failed to load application');
+    }
+  };
+
+  const handleInputChange = (field, value) => {
+    setFormData(prev => ({
+      ...prev,
+      [field]: value
+    }));
+  };
+
+  const handleNext = async () => {
+    if (currentStep < steps.length) {
+      // Save progress before moving to next step
+      await saveProgress();
+      setCurrentStep(currentStep + 1);
+    }
+  };
+
+  const handlePrevious = () => {
+    if (currentStep > 1) {
+      setCurrentStep(currentStep - 1);
+    }
+  };
+
+  const saveProgress = async () => {
+    setLoading(true);
+    setError('');
+    
+    try {
+      if (applicationId) {
+        await loanAPI.updateApplication(applicationId, formData);
+      } else {
+        const response = await loanAPI.createApplication(formData);
+        setApplicationId(response.data.applicationId);
+      }
+    } catch (error) {
+      setError('Failed to save progress');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSubmit = async () => {
+    setLoading(true);
+    setError('');
+    
+    try {
+      if (!applicationId) {
+        const response = await loanAPI.createApplication(formData);
+        setApplicationId(response.data.applicationId);
+      } else {
+        await loanAPI.updateApplication(applicationId, formData);
+      }
+      
+      await loanAPI.submitApplication(applicationId);
+      setSuccess('Application submitted successfully!');
+      
+      setTimeout(() => {
+        navigate('/applicant/dashboard');
+      }, 2000);
+    } catch (error) {
+      setError('Failed to submit application');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const CurrentStepComponent = steps[currentStep - 1].component;
+  const progress = (currentStep / steps.length) * 100;
+
+  return (
+    <Container className="py-4">
+      <Row>
+        <Col>
+          <Card>
+            <Card.Header>
+              <h4 className="mb-0">Loan Application</h4>
+              <ProgressBar now={progress} className="mt-2" />
+            </Card.Header>
+            <Card.Body>
+              {/* Step Indicator */}
+              <div className="step-indicator mb-4">
+                {steps.map((step) => (
+                  <div
+                    key={step.number}
+                    className={`step ${
+                      step.number === currentStep
+                        ? 'active'
+                        : step.number < currentStep
+                        ? 'completed'
+                        : ''
+                    }`}
+                  >
+                    <div className="step-number">
+                      {step.number < currentStep ? (
+                        <i className="bi bi-check"></i>
+                      ) : (
+                        step.number
+                      )}
+                    </div>
+                    <div className="step-title">{step.title}</div>
+                  </div>
+                ))}
+              </div>
+
+              {error && <Alert variant="danger">{error}</Alert>}
+              {success && <Alert variant="success">{success}</Alert>}
+
+              {/* Current Step Content */}
+              <CurrentStepComponent
+                formData={formData}
+                onInputChange={handleInputChange}
+                applicationId={applicationId}
+              />
+
+              {/* Navigation Buttons */}
+              <div className="d-flex justify-content-between mt-4">
+                <Button
+                  variant="outline-secondary"
+                  onClick={handlePrevious}
+                  disabled={currentStep === 1 || loading}
+                >
+                  <i className="bi bi-arrow-left me-2"></i>
+                  Previous
+                </Button>
+
+                <div>
+                  <Button
+                    variant="outline-primary"
+                    onClick={saveProgress}
+                    disabled={loading}
+                    className="me-2"
+                  >
+                    {loading ? (
+                      <>
+                        <span className="spinner-border spinner-border-sm me-2"></span>
+                        Saving...
+                      </>
+                    ) : (
+                      'Save Draft'
+                    )}
+                  </Button>
+
+                  {currentStep < steps.length ? (
+                    <Button
+                      variant="primary"
+                      onClick={handleNext}
+                      disabled={loading}
+                    >
+                      Next
+                      <i className="bi bi-arrow-right ms-2"></i>
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="success"
+                      onClick={handleSubmit}
+                      disabled={loading}
+                    >
+                      {loading ? (
+                        <>
+                          <span className="spinner-border spinner-border-sm me-2"></span>
+                          Submitting...
+                        </>
+                      ) : (
+                        'Submit Application'
+                      )}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
+    </Container>
+  );
+};
+
+export default LoanApplicationPage;
+</file>
+
+<file path="src/pages/LoginPage.css">
+/* LoginPage.css - Interactive Login Page with Light Purple-Blue Background */
+
+.login-page {
+  min-height: 100vh;
+  background: 
+    linear-gradient(135deg, rgba(114, 143, 206, 0.85) 0%, rgba(155, 181, 255, 0.85) 50%, rgba(230, 243, 255, 0.85) 100%),
+    url('https://images.unsplash.com/photo-1551434678-e076c223a692?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2070&q=80');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  display: flex;
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Animated background elements - subtle overlay */
+.login-page::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 30px 30px;
+  animation: float 25s infinite linear;
+  z-index: 1;
+}
+
+@keyframes float {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate(-50px, -50px) rotate(360deg);
+  }
+}
+
+/* Login card styling */
+.login-card {
+  border: none;
+  border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(15px);
+  background: rgba(255, 255, 255, 0.98);
+  position: relative;
+  z-index: 2;
+  overflow: hidden;
+  animation: slideInUp 0.8s ease-out;
+}
+
+.login-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(45deg, #728FCE, #9BB5FF);
+}
+
+@keyframes slideInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Header section */
+.login-card .text-center h3 {
+  color: #36454f;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+  animation: fadeIn 1s ease-out 0.3s both;
+}
+
+.login-card .text-center p {
+  color: #6c757d;
+  animation: fadeIn 1s ease-out 0.5s both;
+}
+
+.login-card .text-center i {
+  color: #728FCE !important;
+  animation: bounceIn 1s ease-out 0.1s both;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes bounceIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  70% {
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Form styling */
+.login-card .form-label {
+  color: #36454f;
+  font-weight: 500;
+  margin-bottom: 0.5rem;
+}
+
+.login-card .form-control {
+  border: 2px solid #e9ecef;
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-size: 1rem;
+  transition: all 0.3s ease;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.login-card .form-control:focus {
+  border-color: #728FCE;
+  box-shadow: 0 0 0 0.2rem rgba(114, 143, 206, 0.25);
+  background: rgba(255, 255, 255, 1);
+  transform: translateY(-2px);
+}
+
+.login-card .form-control:hover {
+  border-color: #9BB5FF;
+  transform: translateY(-1px);
+}
+
+/* Button styling */
+.login-card .btn-primary {
+  background: linear-gradient(45deg, #728FCE, #9BB5FF);
+  border: none;
+  border-radius: 10px;
+  padding: 12px 24px;
+  font-weight: 600;
+  font-size: 1rem;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.login-card .btn-primary::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(45deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+  transition: left 0.5s ease;
+}
+
+.login-card .btn-primary:hover::before {
+  left: 100%;
+}
+
+.login-card .btn-primary:hover {
+  background: linear-gradient(45deg, #9BB5FF, #728FCE);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(114, 143, 206, 0.3);
+}
+
+.login-card .btn-primary:active {
+  transform: translateY(0);
+}
+
+/* Loading spinner */
+.login-card .spinner-border-sm {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* Alert styling */
+.login-card .alert-danger {
+  border: none;
+  border-radius: 10px;
+  background: rgba(220, 53, 69, 0.1);
+  border-left: 4px solid #dc3545;
+  color: #721c24;
+  animation: shake 0.5s ease-in-out;
+}
+
+@keyframes shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+
+/* Link styling */
+.login-card a {
+  color: #728FCE;
+  text-decoration: none;
+  font-weight: 500;
+  transition: all 0.3s ease;
+}
+
+.login-card a:hover {
+  color: #36454f;
+  text-decoration: underline;
+}
+
+/* Form group animations */
+.login-card .form-group {
+  animation: slideInLeft 0.6s ease-out;
+}
+
+.login-card .form-group:nth-child(1) {
+  animation-delay: 0.1s;
+}
+
+.login-card .form-group:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+@keyframes slideInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .login-page {
+    padding: 1rem;
+  }
+  
+  .login-card {
+    border-radius: 15px;
+  }
+  
+  .login-card .card-body {
+    padding: 2rem !important;
+  }
+}
+
+@media (max-width: 576px) {
+  .login-card .card-body {
+    padding: 1.5rem !important;
+  }
+  
+  .login-card .btn-primary {
+    padding: 10px 20px;
+    font-size: 0.9rem;
+  }
+}
+
+/* Additional interactive elements */
+.login-card .form-floating {
+  position: relative;
+}
+
+.login-card .form-floating .form-control:focus ~ label,
+.login-card .form-floating .form-control:not(:placeholder-shown) ~ label {
+  color: #728FCE;
+  transform: scale(0.85) translateY(-0.5rem) translateX(0.15rem);
+}
+
+/* Success state for form validation */
+.login-card .form-control.is-valid {
+  border-color: #28a745;
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3e%3cpath fill='%2328a745' d='m2.3 6.73.94-.94 2.94 2.94L7.88 7 9 8.12 4.24 12.88z'/%3e%3c/svg%3e");
+}
+
+.login-card .form-control.is-invalid {
+  border-color: #dc3545;
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' width='12' height='12' fill='none' stroke='%23dc3545'%3e%3ccircle cx='6' cy='6' r='4.5'/%3e%3cpath d='m5.8 4.6 2.4 2.4M8.2 4.6l-2.4 2.4'/%3e%3c/svg%3e");
+  background-repeat: no-repeat;
+  background-position: right calc(0.375em + 0.1875rem) center;
+  background-size: calc(0.75em + 0.375rem) calc(0.75em + 0.375rem);
+}
+</file>
+
+<file path="src/pages/LoginPage.jsx">
+// src/pages/LoginPage.jsx
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { authService } from '../services/api';
+import './LoginPage.css';
+
+const LoginPage = () => {
+  const navigate = useNavigate();
+  const [isLogin, setIsLogin] = useState(true);
+  const [formData, setFormData] = useState({
+    fullName: '',
+    email: '',
+    password: '',
+    phoneNumber: '',
+    role: 'LOAN_APPLICANT'
+  });
+  const [error, setError] = useState('');
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+
+    try {
+      if (isLogin) {
+        // Handle login
+        const { email, password } = formData;
+        await authService.login({ email, password });
+        navigate('/dashboard'); // Redirect to dashboard after login
+      } else {
+        // Handle registration
+        await authService.register(formData);
+        // After successful registration, log the user in
+        const { email, password } = formData;
+        await authService.login({ email, password });
+        navigate('/dashboard'); // Redirect to dashboard after registration
+      }
+    } catch (error) {
+      setError(error.message || 'An error occurred. Please try again.');
+    }
+  };
+
+  return (
+    <div className="auth-container">
+      <div className="auth-card">
+        <h2>{isLogin ? 'Login' : 'Register'}</h2>
+        {error && <div className="error-message">{error}</div>}
+        
+        <form onSubmit={handleSubmit}>
+          {!isLogin && (
+            <div className="form-group">
+              <label>Full Name</label>
+              <input
+                type="text"
+                name="fullName"
+                value={formData.fullName}
+                onChange={handleChange}
+                required
+              />
+            </div>
+          )}
+          
+          <div className="form-group">
+            <label>Email</label>
+            <input
+              type="email"
+              name="email"
+              value={formData.email}
+              onChange={handleChange}
+              required
+            />
+          </div>
+          
+          <div className="form-group">
+            <label>Password</label>
+            <input
+              type="password"
+              name="password"
+              value={formData.password}
+              onChange={handleChange}
+              required
+              minLength="6"
+            />
+          </div>
+          
+          {!isLogin && (
+            <>
+              <div className="form-group">
+                <label>Phone Number</label>
+                <input
+                  type="tel"
+                  name="phoneNumber"
+                  value={formData.phoneNumber}
+                  onChange={handleChange}
+                  required
+                />
+              </div>
+              
+              <div className="form-group">
+                <label>Role</label>
+                <select
+                  name="role"
+                  value={formData.role}
+                  onChange={handleChange}
+                  className="form-control"
+                >
+                  <option value="LOAN_APPLICANT">Loan Applicant</option>
+                  <option value="MAKER">Maker</option>
+                  <option value="CHECKER">Checker</option>
+                </select>
+              </div>
+            </>
+          )}
+          
+          <button type="submit" className="submit-btn">
+            {isLogin ? 'Login' : 'Register'}
+          </button>
+        </form>
+        
+        <p className="toggle-form" onClick={() => setIsLogin(!isLogin)}>
+          {isLogin ? "Don't have an account? Register" : "Already have an account? Login"}
+        </p>
+      </div>
+    </div>
+  );
+};
+
+export default LoginPage;
+</file>
+
+<file path="src/pages/MakerDashboardPage.jsx">
+import React, { useState, useEffect } from 'react';
+import { Container, Row, Col, Card, Button, Table, Badge, Alert } from 'react-bootstrap';
+import { Link } from 'react-router-dom';
+import { makerAPI } from '../services/api';
+import { getUser } from '../utils/auth';
+
+const MakerDashboardPage = () => {
+  const [applications, setApplications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const user = getUser();
+
+  useEffect(() => {
+    loadApplications();
+  }, []);
+
+  const loadApplications = async () => {
+    try {
+      const response = await makerAPI.getPendingApplications();
+      setApplications(response.data);
+    } catch (error) {
+      setError('Failed to load applications');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getStatusBadge = (status) => {
+    const statusConfig = {
+      'PENDING_WITH_MAKER': { variant: 'warning', text: 'Pending Review' },
+      'SUBMITTED': { variant: 'info', text: 'New Application' }
+    };
+    
+    const config = statusConfig[status] || { variant: 'secondary', text: status };
+    return <Badge bg={config.variant}>{config.text}</Badge>;
+  };
+
+  const formatCurrency = (amount) => {
+    return amount ? `₹${parseFloat(amount).toLocaleString()}` : '-';
+  };
+
+  const formatDate = (date) => {
+    return date ? new Date(date).toLocaleDateString() : '-';
+  };
+
+  const getPriorityLevel = (submittedAt) => {
+    if (!submittedAt) return 'normal';
+    
+    const daysDiff = Math.floor((new Date() - new Date(submittedAt)) / (1000 * 60 * 60 * 24));
+    if (daysDiff > 7) return 'high';
+    if (daysDiff > 3) return 'medium';
+    return 'normal';
+  };
+
+  const getPriorityBadge = (priority) => {
+    const priorityConfig = {
+      'high': { variant: 'danger', text: 'High Priority', icon: 'exclamation-triangle' },
+      'medium': { variant: 'warning', text: 'Medium Priority', icon: 'exclamation-circle' },
+      'normal': { variant: 'success', text: 'Normal', icon: 'check-circle' }
+    };
+    
+    const config = priorityConfig[priority];
+    return (
+      <Badge bg={config.variant}>
+        <i className={`bi bi-${config.icon} me-1`}></i>
+        {config.text}
+      </Badge>
+    );
+  };
+
+  if (loading) {
+    return (
+      <Container className="py-4">
+        <div className="text-center">
+          <div className="spinner-border text-primary" role="status">
+            <span className="visually-hidden">Loading...</span>
+          </div>
+          <p className="mt-2">Loading pending applications...</p>
+        </div>
+      </Container>
+    );
+  }
+
+  return (
+    <Container className="py-4">
+      <Row className="mb-4">
+        <Col>
+          <div className="d-flex justify-content-between align-items-center">
+            <div>
+              <h2>Maker Dashboard</h2>
+              <p className="text-muted">Welcome, {user?.fullName} - Review and verify loan applications</p>
+            </div>
+            <Button variant="outline-primary" onClick={loadApplications}>
+              <i className="bi bi-arrow-clockwise me-2"></i>
+              Refresh
+            </Button>
+          </div>
+        </Col>
+      </Row>
+
+      {error && <Alert variant="danger">{error}</Alert>}
+
+      {/* Statistics Cards */}
+      <Row className="mb-4">
+        <Col md={3}>
+          <Card className="text-center">
+            <Card.Body>
+              <i className="bi bi-file-earmark-check display-4 text-primary"></i>
+              <h5 className="mt-2">{applications.length}</h5>
+              <p className="text-muted mb-0">Pending Applications</p>
+            </Card.Body>
+          </Card>
+        </Col>
+        <Col md={3}>
+          <Card className="text-center">
+            <Card.Body>
+              <i className="bi bi-exclamation-triangle display-4 text-danger"></i>
+              <h5 className="mt-2">
+                {applications.filter(app => getPriorityLevel(app.submittedAt) === 'high').length}
+              </h5>
+              <p className="text-muted mb-0">High Priority</p>
+            </Card.Body>
+          </Card>
+        </Col>
+        <Col md={3}>
+          <Card className="text-center">
+            <Card.Body>
+              <i className="bi bi-clock display-4 text-warning"></i>
+              <h5 className="mt-2">
+                {applications.filter(app => {
+                  const daysDiff = Math.floor((new Date() - new Date(app.submittedAt)) / (1000 * 60 * 60 * 24));
+                  return daysDiff <= 1;
+                }).length}
+              </h5>
+              <p className="text-muted mb-0">New Today</p>
+            </Card.Body>
+          </Card>
+        </Col>
+        <Col md={3}>
+          <Card className="text-center">
+            <Card.Body>
+              <i className="bi bi-graph-up display-4 text-success"></i>
+              <h5 className="mt-2">85%</h5>
+              <p className="text-muted mb-0">Approval Rate</p>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
+
+      {/* Applications Queue */}
+      <Card>
+        <Card.Header>
+          <div className="d-flex justify-content-between align-items-center">
+            <h5 className="mb-0">Application Queue</h5>
+            <small className="text-muted">
+              {applications.length} applications pending review
+            </small>
+          </div>
+        </Card.Header>
+        <Card.Body>
+          {applications.length === 0 ? (
+            <div className="text-center py-5">
+              <i className="bi bi-check-circle display-1 text-success"></i>
+              <h4 className="mt-3">All Caught Up!</h4>
+              <p className="text-muted">No applications pending review at the moment.</p>
+            </div>
+          ) : (
+            <Table responsive hover>
+              <thead>
+                <tr>
+                  <th>Application ID</th>
+                  <th>Applicant</th>
+                  <th>Loan Type</th>
+                  <th>Amount</th>
+                  <th>Submitted</th>
+                  <th>Priority</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {applications
+                  .sort((a, b) => {
+                    // Sort by priority first, then by submission date
+                    const priorityOrder = { 'high': 3, 'medium': 2, 'normal': 1 };
+                    const aPriority = getPriorityLevel(a.submittedAt);
+                    const bPriority = getPriorityLevel(b.submittedAt);
+                    
+                    if (priorityOrder[aPriority] !== priorityOrder[bPriority]) {
+                      return priorityOrder[bPriority] - priorityOrder[aPriority];
+                    }
+                    
+                    return new Date(a.submittedAt) - new Date(b.submittedAt);
+                  })
+                  .map((app) => (
+                    <tr key={app.applicationId}>
+                      <td>
+                        <strong>#{app.applicationId}</strong>
+                      </td>
+                      <td>
+                        <div>
+                          <strong>{app.fullName}</strong>
+                          <br />
+                          <small className="text-muted">{app.emailAddress}</small>
+                        </div>
+                      </td>
+                      <td>{app.loanType || '-'}</td>
+                      <td>{formatCurrency(app.desiredLoanAmount)}</td>
+                      <td>{formatDate(app.submittedAt)}</td>
+                      <td>{getPriorityBadge(getPriorityLevel(app.submittedAt))}</td>
+                      <td>{getStatusBadge(app.status)}</td>
+                      <td>
+                        <Link 
+                          to={`/maker/application/${app.applicationId}`}
+                          className="btn btn-primary btn-sm"
+                        >
+                          <i className="bi bi-eye me-1"></i>
+                          Review
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </Table>
+          )}
+        </Card.Body>
+      </Card>
+
+      {/* Quick Actions */}
+      <Row className="mt-4">
+        <Col md={4}>
+          <Card>
+            <Card.Body>
+              <h6>Verification Guidelines</h6>
+              <p className="text-muted">Review the latest verification guidelines and requirements.</p>
+              <Button variant="outline-info" size="sm">
+                <i className="bi bi-book me-2"></i>
+                View Guidelines
+              </Button>
+            </Card.Body>
+          </Card>
+        </Col>
+        <Col md={4}>
+          <Card>
+            <Card.Body>
+              <h6>Document Checklist</h6>
+              <p className="text-muted">Ensure all required documents are properly verified.</p>
+              <Button variant="outline-warning" size="sm">
+                <i className="bi bi-list-check me-2"></i>
+                View Checklist
+              </Button>
+            </Card.Body>
+          </Card>
+        </Col>
+        <Col md={4}>
+          <Card>
+            <Card.Body>
+              <h6>Support</h6>
+              <p className="text-muted">Need help with application review process?</p>
+              <Button variant="outline-primary" size="sm">
+                <i className="bi bi-question-circle me-2"></i>
+                Get Help
+              </Button>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
+    </Container>
+  );
+};
+
+export default MakerDashboardPage;
+</file>
+
+<file path="src/pages/RegisterPage.jsx">
+import React, { useState } from 'react';
+import { Container, Row, Col, Card, Form, Button, Alert } from 'react-bootstrap';
+import { Link, useNavigate } from 'react-router-dom';
+import { authAPI } from '../services/api';
+
+const RegisterPage = () => {
+  const [formData, setFormData] = useState({
+    fullName: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
+    phoneNumber: '',
+    role: 'LOAN_APPLICANT'
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const navigate = useNavigate();
+
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value
+    });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    setSuccess('');
+
+    if (formData.password !== formData.confirmPassword) {
+      setError('Passwords do not match');
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const { confirmPassword, ...registerData } = formData;
+      await authAPI.register(registerData);
+      
+      setSuccess('Registration successful! Please login to continue.');
+      setTimeout(() => {
+        navigate('/login');
+      }, 2000);
+    } catch (error) {
+      setError(error.response?.data?.message || error.response?.data || 'Registration failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Container className="py-5">
+      <Row className="justify-content-center">
+        <Col md={8} lg={6}>
+          <Card>
+            <Card.Body className="p-4">
+              <div className="text-center mb-4">
+                <i className="bi bi-person-plus display-4 text-primary"></i>
+                <h3 className="mt-2">Register</h3>
+                <p className="text-muted">Create your account</p>
+              </div>
+
+              {error && <Alert variant="danger">{error}</Alert>}
+              {success && <Alert variant="success">{success}</Alert>}
+
+              <Form onSubmit={handleSubmit}>
+                <Row>
+                  <Col md={6}>
+                    <Form.Group className="mb-3">
+                      <Form.Label>Full Name</Form.Label>
+                      <Form.Control
+                        type="text"
+                        name="fullName"
+                        value={formData.fullName}
+                        onChange={handleChange}
+                        required
+                        placeholder="Enter your full name"
+                      />
+                    </Form.Group>
+                  </Col>
+                  <Col md={6}>
+                    <Form.Group className="mb-3">
+                      <Form.Label>Phone Number</Form.Label>
+                      <Form.Control
+                        type="tel"
+                        name="phoneNumber"
+                        value={formData.phoneNumber}
+                        onChange={handleChange}
+                        placeholder="Enter your phone number"
+                      />
+                    </Form.Group>
+                  </Col>
+                </Row>
+
+                <Form.Group className="mb-3">
+                  <Form.Label>Email Address</Form.Label>
+                  <Form.Control
+                    type="email"
+                    name="email"
+                    value={formData.email}
+                    onChange={handleChange}
+                    required
+                    placeholder="Enter your email"
+                  />
+                </Form.Group>
+
+                <Row>
+                  <Col md={6}>
+                    <Form.Group className="mb-3">
+                      <Form.Label>Password</Form.Label>
+                      <Form.Control
+                        type="password"
+                        name="password"
+                        value={formData.password}
+                        onChange={handleChange}
+                        required
+                        placeholder="Enter your password"
+                        minLength={6}
+                      />
+                    </Form.Group>
+                  </Col>
+                  <Col md={6}>
+                    <Form.Group className="mb-3">
+                      <Form.Label>Confirm Password</Form.Label>
+                      <Form.Control
+                        type="password"
+                        name="confirmPassword"
+                        value={formData.confirmPassword}
+                        onChange={handleChange}
+                        required
+                        placeholder="Confirm your password"
+                        minLength={6}
+                      />
+                    </Form.Group>
+                  </Col>
+                </Row>
+
+                <Form.Group className="mb-3">
+                  <Form.Label>Role</Form.Label>
+                  <Form.Select
+                    name="role"
+                    value={formData.role}
+                    onChange={handleChange}
+                    required
+                  >
+                    <option value="LOAN_APPLICANT">Loan Applicant</option>
+                    <option value="MAKER">Maker</option>
+                    <option value="CHECKER">Checker</option>
+                  </Form.Select>
+                  <Form.Text className="text-muted">
+                    Select your role in the loan origination process
+                  </Form.Text>
+                </Form.Group>
+
+                <Button
+                  variant="primary"
+                  type="submit"
+                  className="w-100"
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <>
+                      <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                      Creating account...
+                    </>
+                  ) : (
+                    'Create Account'
+                  )}
+                </Button>
+              </Form>
+
+              <div className="text-center mt-3">
+                <p className="mb-0">
+                  Already have an account? <Link to="/login">Sign in</Link>
+                </p>
+              </div>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
+    </Container>
+  );
+};
+
+export default RegisterPage;
+</file>
+
+<file path="src/services/api.js">
+// src/services/api.js
+import axios from 'axios';
+
+const API_BASE_URL = 'http://localhost:8080/api';
+
+// Create axios instance
+const api = axios.create({
+  baseURL: API_BASE_URL,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+// Add request interceptor to include auth token
+api.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem('token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
+// Auth service
+export const authService = {
+  // Register new user
+  register: async (userData) => {
+    try {
+      const response = await api.post('/auth/register', userData);
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error.message;
+    }
+  },
+
+  // Login user
+  login: async (credentials) => {
+    try {
+      const response = await api.post('/auth/login', credentials);
+      const { token, role } = response.data;
+      
+      // Store token and role in localStorage
+      localStorage.setItem('token', token);
+      localStorage.setItem('userRole', role);
+      
+      return { token, role };
+    } catch (error) {
+      throw error.response?.data || error.message;
+    }
+  },
+
+  // Get current user
+  getCurrentUser: async () => {
+    try {
+      const response = await api.get('/auth/me');
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error.message;
+    }
+  },
+
+  // Logout user
+  logout: () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('userRole');
+  }
+};
+
+// Loan Application API
+export const loanAPI = {
+  createApplication: (applicationData) => api.post('/applicant/applications', applicationData),
+  updateApplication: (id, applicationData) => api.put(`/applicant/applications/${id}`, applicationData),
+  submitApplication: (id) => api.post(`/applicant/applications/${id}/submit`),
+  getMyApplications: () => api.get('/applicant/applications'),
+  getApplication: (id) => api.get(`/applicant/applications/${id}`),
+  getApplicationHistory: (id) => api.get(`/applicant/applications/${id}/history`),
+};
+
+// Maker API
+export const makerAPI = {
+  getPendingApplications: () => api.get('/maker/applications'),
+  getApplication: (id) => api.get(`/maker/applications/${id}`),
+  verifyAndForward: (id, notes) => api.post(`/maker/applications/${id}/verify`, { notes }),
+  rejectApplication: (id, reason) => api.post(`/maker/applications/${id}/reject`, { reason }),
+  returnToApplicant: (id, notes) => api.post(`/maker/applications/${id}/return`, { notes }),
+  getApplicationHistory: (id) => api.get(`/maker/applications/${id}/history`),
+};
+
+// Checker API
+export const checkerAPI = {
+  getPendingApplications: () => api.get('/checker/applications'),
+  getApplication: (id) => api.get(`/checker/applications/${id}`),
+  approveApplication: (id, notes) => api.post(`/checker/applications/${id}/approve`, { notes }),
+  rejectApplication: (id, reason) => api.post(`/checker/applications/${id}/reject`, { reason }),
+  returnToMaker: (id, notes) => api.post(`/checker/applications/${id}/return`, { notes }),
+  getApplicationHistory: (id) => api.get(`/checker/applications/${id}/history`),
+};
+
+// Document API
+export const documentAPI = {
+  uploadDocument: (applicationId, file, documentType) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('documentType', documentType);
+    
+    return api.post(`/documents/upload/${applicationId}`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+  },
+  getDocumentsByApplication: (applicationId) => api.get(`/documents/application/${applicationId}`),
+  getDocument: (id) => api.get(`/documents/${id}`),
+  downloadDocument: (id) => api.get(`/documents/${id}/download`, { responseType: 'blob' }),
+  deleteDocument: (id) => api.delete(`/documents/${id}`),
+  verifyDocument: (id, isVerified, verificationNotes) => 
+    api.post(`/documents/${id}/verify`, { isVerified, verificationNotes }),
+};
+
+export default api;
+</file>
+
+<file path="src/utils/auth.js">
+// Authentication utility functions
+
+export const getToken = () => {
+  return localStorage.getItem('token');
+};
+
+export const setToken = (token) => {
+  localStorage.setItem('token', token);
+};
+
+export const removeToken = () => {
+  localStorage.removeItem('token');
+};
+
+export const getUser = () => {
+  const user = localStorage.getItem('user');
+  return user ? JSON.parse(user) : null;
+};
+
+export const setUser = (user) => {
+  localStorage.setItem('user', JSON.stringify(user));
+};
+
+export const removeUser = () => {
+  localStorage.removeItem('user');
+};
+
+export const isAuthenticated = () => {
+  return !!getToken();
+};
+
+export const getUserRole = () => {
+  const user = getUser();
+  return user ? user.role : null;
+};
+
+export const logout = () => {
+  removeToken();
+  removeUser();
+  window.location.href = '/login';
+};
+
+export const hasRole = (role) => {
+  const userRole = getUserRole();
+  return userRole === role;
+};
+
+export const isApplicant = () => hasRole('LOAN_APPLICANT');
+export const isMaker = () => hasRole('MAKER');
+export const isChecker = () => hasRole('CHECKER');
+</file>
+
+<file path="src/App.jsx">
+import React from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { Container } from 'react-bootstrap';
+import Header from './components/Header';
+import HomePage from './pages/HomePage';
+import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
+import ApplicantDashboardPage from './pages/ApplicantDashboardPage';
+import MakerDashboardPage from './pages/MakerDashboardPage';
+import CheckerDashboardPage from './pages/CheckerDashboardPage';
+import LoanApplicationPage from './pages/LoanApplicationPage';
+import ApplicationDetailsPage from './pages/ApplicationDetailsPage';
+import ProtectedRoute from './components/ProtectedRoute';
+import { isAuthenticated, getUserRole } from './utils/auth';
+
+function App() {
+  const getDashboardRoute = () => {
+    if (!isAuthenticated()) return '/login';
+    
+    const role = getUserRole();
+    switch (role) {
+      case 'LOAN_APPLICANT':
+        return '/applicant/dashboard';
+      case 'MAKER':
+        return '/maker/dashboard';
+      case 'CHECKER':
+        return '/checker/dashboard';
+      default:
+        return '/login';
+    }
+  };
+
+  return (
+    <Router>
+      <div className="App">
+        <Header />
+        <Container fluid className="p-0">
+          <Routes>
+            {/* Public Routes */}
+            <Route path="/" element={<HomePage />} />
+            <Route 
+              path="/login" 
+              element={
+                isAuthenticated() ? 
+                <Navigate to={getDashboardRoute()} replace /> : 
+                <LoginPage />
+              } 
+            />
+            <Route 
+              path="/register" 
+              element={
+                isAuthenticated() ? 
+                <Navigate to={getDashboardRoute()} replace /> : 
+                <RegisterPage />
+              } 
+            />
+
+            {/* Protected Routes - Applicant */}
+            <Route 
+              path="/applicant/dashboard" 
+              element={
+                <ProtectedRoute allowedRoles={['LOAN_APPLICANT']}>
+                  <ApplicantDashboardPage />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/applicant/apply" 
+              element={
+                <ProtectedRoute allowedRoles={['LOAN_APPLICANT']}>
+                  <LoanApplicationPage />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/applicant/application/:id" 
+              element={
+                <ProtectedRoute allowedRoles={['LOAN_APPLICANT']}>
+                  <ApplicationDetailsPage userRole="LOAN_APPLICANT" />
+                </ProtectedRoute>
+              } 
+            />
+
+            {/* Protected Routes - Maker */}
+            <Route 
+              path="/maker/dashboard" 
+              element={
+                <ProtectedRoute allowedRoles={['MAKER']}>
+                  <MakerDashboardPage />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/maker/application/:id" 
+              element={
+                <ProtectedRoute allowedRoles={['MAKER']}>
+                  <ApplicationDetailsPage userRole="MAKER" />
+                </ProtectedRoute>
+              } 
+            />
+
+            {/* Protected Routes - Checker */}
+            <Route 
+              path="/checker/dashboard" 
+              element={
+                <ProtectedRoute allowedRoles={['CHECKER']}>
+                  <CheckerDashboardPage />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/checker/application/:id" 
+              element={
+                <ProtectedRoute allowedRoles={['CHECKER']}>
+                  <ApplicationDetailsPage userRole="CHECKER" />
+                </ProtectedRoute>
+              } 
+            />
+
+            {/* Redirect to appropriate dashboard */}
+            <Route 
+              path="/dashboard" 
+              element={<Navigate to={getDashboardRoute()} replace />} 
+            />
+
+            {/* Catch all route */}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Container>
+      </div>
+    </Router>
+  );
+}
+
+export default App;
+</file>
+
+<file path="src/index.css">
+:root {
+  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background-color: #f8f9fa;
+}
+
+#root {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+  transition: all 0.3s ease;
+}
+
+.status-badge {
+  font-size: 0.8rem;
+  padding: 0.25rem 0.5rem;
+}
+
+.sidebar {
+  min-height: 100vh;
+  background-color: #f8f9fa;
+}
+
+.main-content {
+  min-height: 100vh;
+}
+
+.step-indicator {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 2rem;
+}
+
+.step {
+  flex: 1;
+  text-align: center;
+  padding: 1rem;
+  border-bottom: 3px solid #dee2e6;
+  position: relative;
+}
+
+.step.active {
+  border-bottom-color: #007bff;
+  color: #007bff;
+}
+
+.step.completed {
+  border-bottom-color: #28a745;
+  color: #28a745;
+}
+
+.document-upload-area {
+  border: 2px dashed #dee2e6;
+  border-radius: 0.375rem;
+  padding: 2rem;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.3s ease;
+}
+
+.document-upload-area:hover {
+  border-color: #007bff;
+}
+
+.document-upload-area.dragover {
+  border-color: #007bff;
+  background-color: #f8f9ff;
+}
+
+.timeline {
+  position: relative;
+  padding-left: 2rem;
+}
+
+.timeline-item {
+  position: relative;
+  margin-bottom: 1.5rem;
+}
+
+.timeline-marker {
+  position: absolute;
+  left: -2rem;
+  top: 0.25rem;
+  width: 1rem;
+  height: 1rem;
+  background-color: #007bff;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.timeline-marker i {
+  font-size: 0.5rem;
+  color: white;
+}
+
+.timeline::before {
+  content: '';
+  position: absolute;
+  left: -1.5rem;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background-color: #dee2e6;
+}
+
+.timeline-content {
+  background-color: white;
+  padding: 1rem;
+  border-radius: 0.375rem;
+  border: 1px solid #dee2e6;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+</file>
+
+<file path="src/main.jsx">
+import React from 'react'
+import ReactDOM from 'react-dom/client'
+import App from './App.jsx'
+import 'bootstrap/dist/css/bootstrap.min.css'
+import 'bootstrap-icons/font/bootstrap-icons.css'
+import './index.css'
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+)
+</file>
+
+<file path="apidoc.md">
+My Workspace
+Search collections
+loan -javaspringboot
+Version
+CURRENT
+Language
+loan -javaspringboot
+﻿
+
+POST
+register
+http://localhost:8080/api/auth/register
+﻿
+
+Body
+raw (json)
+json
+{
+    "fullName": "Postman User",
+    "email": "postman1@test.com",
+    "password": "password123",
+    "phoneNumber": "1234567890",
+    "role": "LOAN_APPLICANT"
+}
+POST
+register maker
+http://localhost:8080/api/auth/register
+﻿
+
+Body
+raw (json)
+json
+{
+    "fullName": "admin User",
+    "email": "admin@test.com",
+    "password": "password123",
+    "phoneNumber": "1234567890",
+    "role": "MAKER"
+}
+POST
+register checker
+http://localhost:8080/api/auth/register
+﻿
+
+Body
+raw (json)
+json
+{
+    "fullName": "Postman User",
+    "email": "superadmin@test.com",
+    "password": "password123",
+    "phoneNumber": "1234567890",
+    "role": "CHECKER"
+}
+POST
+login
+http://localhost:8080/api/auth/login
+﻿
+
+Body
+raw (json)
+json
+{
+    "email": "postman1@test.com",
+    "password": "password123"
+}
+POST
+login maker
+http://localhost:8080/api/auth/login
+﻿
+
+Body
+raw (json)
+json
+{
+    "email": "admin@test.com",
+    "password": "password123"
+}
+POST
+login CHECKER
+http://localhost:8080/api/auth/login
+﻿
+
+Body
+raw (json)
+json
+{
+    "email": "admin@test.com",
+    "password": "password123"
+}
+GET
+fetch applicatant
+http://localhost:8080/api/applicant/applications
+﻿
+
+Authorization
+Bearer Token
+Token
+<token>
+POST
+submit application
+http://localhost:8080/api/applicant/applications
+﻿
+
+Authorization
+Bearer Token
+Token
+<token>
+Body
+raw (json)
+View More
+json
+{
+    "fullName": "Postman User",
+    "dateOfBirth": "1990-05-15",
+    "currentAddress": "123 Postman Lane, Test City",
+    "mobileNumber": "1234567890",
+    "emailAddress": "postman1@test.com",
+    "employmentStatus": "Salaried",
+    "companyName": "Tech Corp",
+    "monthlyIncome": 75000.00,
+    "loanType": "Personal Loan",
+    "desiredLoanAmount": 500000.00,
+    "loanTenureMonths": 36,
+    "loanPurpose": "Home Renovation"
+}
+GET
+maker/{id}
+http://localhost:8080/api/maker/applications/8
+﻿
+
+Authorization
+Bearer Token
+Token
+<token>
+POST
+maker/{id}/verify
+http://localhost:8080/api/maker/applications/8/verify
+﻿
+
+Authorization
+Bearer Token
+Token
+<token>
+Body
+raw (json)
+json
+{
+    "notes": "Application approved after thorough verification"
+}
+GET
+checker/{id}
+http://localhost:8080/api/checker/applications/8
+﻿
+
+Authorization
+Bearer Token
+Token
+<token>
+POST
+checker/{id}/verify
+http://localhost:8080/api/checker/applications/8/approve
+﻿
+
+Authorization
+Bearer Token
+Token
+<token>
+Body
+raw (json)
+json
+{
+    "notes": "Application approved after thorough verification"
+}
+
+Online
+
+
+
+
+### Authentication
+- `POST /api/auth/register` - User registration
+- `POST /api/auth/login` - User login
+- `GET /api/auth/me` - Get current user
+
+### Loan Applications
+- `POST /api/applications` - Create application
+- `PUT /api/applications/{id}` - Update application
+- `POST /api/applications/{id}/submit` - Submit application
+- `GET /api/applications/my` - Get user's applications
+
+### Documents
+- `POST /api/documents/upload` - Upload a document
+- `GET /api/documents/{id}` - Get document by ID
+- `GET /api/applications/{id}/documents` - Get all documents for an application
+
+### Maker Operations
+- `GET /api/maker/applications` - Get pending applications
+- `POST /api/maker/applications/{id}/verify` - Verify application
+- `POST /api/maker/applications/{id}/reject` - Reject application
+
+### Checker Operations
+- `GET /api/checker/applications` - Get pending applications
+- `POST /api/checker/applications/{id}/approve` - Approve application
+- `POST /api/checker/applications/{id}/reject` - Reject application
+
+### Document Management
+- `POST /api/documents/upload` - Upload document
+- `GET /api/documents/application/{id}` - List documents
+- `GET /api/documents/{id}/download` - Download document
+
+## 🧪 Default Test Users
+
+| Role | Email | Password |
+|------|-------|----------|
+| Applicant | john.doe@example.com | password |
+| Maker | jane.smith@example.com | password |
+| Checker | bob.johnson@example.com | password |
+
+## 📚 Documentation
+
+- [Deployment Guide](DEPLOYMENT_GUIDE.md) - Complete deployment instructions
+- [Database Schema](database/setup.sql) - Database structure and setup
+- API documentation available via Spring Boot Actuator
+
+## 🔧 Configuration
+
+### Backend Configuration (`application.properties`)
+```properties
+# Database
+spring.datasource.url=jdbc:oracle:thin:@localhost:1521:XE
+spring.datasource.username=loan_app
+spring.datasource.password=password
+
+# JWT
+jwt.secret=your-secret-key
+jwt.expiration=86400000
+
+# File Upload
+spring.servlet.multipart.max-file-size=10MB
+spring.servlet.multipart.max-request-size=10MB
+```
+
+### Frontend Configuration (`vite.config.js`)
+```javascript
+export default defineConfig({
+  server: {
+    proxy: {
+      '/api': 'http://localhost:8080'
+    }
+  }
+})
+```
+
+## 🚀 Production Deployment
+
+See [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) for detailed production deployment instructions including:
+- Database setup and configuration
+- Application server deployment
+- Web server configuration
+- Security hardening
+- Monitoring and logging
+
+## 🤝 Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Add tests if applicable
+5. Submit a pull request
+
+## 📄 License
+
+This project is licensed under the MIT License - see the LICENSE file for details.
+
+-- Create sequences
+CREATE SEQUENCE USER_SEQ START WITH 1 INCREMENT BY 1;
+CREATE SEQUENCE LOAN_APP_SEQ START WITH 1 INCREMENT BY 1;
+CREATE SEQUENCE DOCUMENT_SEQ START WITH 1 INCREMENT BY 1;
+CREATE SEQUENCE HISTORY_SEQ START WITH 1 INCREMENT BY 1;
+
+-- Create USERS table
+CREATE TABLE USERS (
+    USER_ID NUMBER PRIMARY KEY,
+    FULL_NAME VARCHAR2(100) NOT NULL,
+    EMAIL VARCHAR2(100) NOT NULL UNIQUE,
+    PASSWORD VARCHAR2(100) NOT NULL,
+    PHONE_NUMBER VARCHAR2(15),
+    ROLE VARCHAR2(20) NOT NULL CHECK (ROLE IN ('LOAN_APPLICANT', 'MAKER', 'CHECKER')),
+    CREATED_AT TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UPDATED_AT TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    IS_ACTIVE NUMBER(1) DEFAULT 1
+);
+
+-- Create LOAN_APPLICATIONS table
+CREATE TABLE LOAN_APPLICATIONS (
+    APPLICATION_ID NUMBER PRIMARY KEY,
+    APPLICANT_ID NUMBER NOT NULL,
+    FULL_NAME VARCHAR2(100) NOT NULL,
+    DATE_OF_BIRTH DATE,
+    GENDER VARCHAR2(10),
+    MARITAL_STATUS VARCHAR2(20),
+    NATIONALITY VARCHAR2(50),
+    CURRENT_ADDRESS VARCHAR2(500),
+    PERMANENT_ADDRESS VARCHAR2(500),
+    MOBILE_NUMBER VARCHAR2(15),
+    EMAIL_ADDRESS VARCHAR2(100),
+    EMPLOYMENT_STATUS VARCHAR2(50),
+    COMPANY_NAME VARCHAR2(200),
+    OCCUPATION VARCHAR2(100),
+    DATE_OF_JOINING DATE,
+    WORK_ADDRESS VARCHAR2(500),
+    MONTHLY_INCOME NUMBER(15,2),
+    OTHER_INCOME NUMBER(15,2),
+    EXISTING_EMIS NUMBER(15,2),
+    BANK_ACCOUNT_DETAILS VARCHAR2(200),
+    LOAN_TYPE VARCHAR2(50) NOT NULL,
+    DESIRED_LOAN_AMOUNT NUMBER(15,2) NOT NULL,
+    LOAN_TENURE_MONTHS NUMBER,
+    LOAN_PURPOSE VARCHAR2(500),
+    STATUS VARCHAR2(30) DEFAULT 'DRAFT' CHECK (STATUS IN ('DRAFT', 'SUBMITTED', 'PENDING_WITH_MAKER', 'PENDING_WITH_CHECKER', 'APPROVED', 'REJECTED', 'RETURNED_TO_APPLICANT')),
+    ASSIGNED_MAKER_ID NUMBER,
+    ASSIGNED_CHECKER_ID NUMBER,
+    MAKER_NOTES CLOB,
+    CHECKER_NOTES CLOB,
+    REJECTION_REASON VARCHAR2(1000),
+    CREATED_AT TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UPDATED_AT TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    SUBMITTED_AT TIMESTAMP,
+    MAKER_PROCESSED_AT TIMESTAMP,
+    CHECKER_PROCESSED_AT TIMESTAMP,
+    CONSTRAINT FK_APPLICANT FOREIGN KEY (APPLICANT_ID) REFERENCES USERS(USER_ID),
+    CONSTRAINT FK_MAKER FOREIGN KEY (ASSIGNED_MAKER_ID) REFERENCES USERS(USER_ID),
+    CONSTRAINT FK_CHECKER FOREIGN KEY (ASSIGNED_CHECKER_ID) REFERENCES USERS(USER_ID)
+);
+
+-- Create DOCUMENTS table
+CREATE TABLE DOCUMENTS (
+    DOCUMENT_ID NUMBER PRIMARY KEY,
+    APPLICATION_ID NUMBER NOT NULL,
+    DOCUMENT_TYPE VARCHAR2(100) NOT NULL,
+    ORIGINAL_FILENAME VARCHAR2(200) NOT NULL,
+    FILE_PATH VARCHAR2(500) NOT NULL,
+    FILE_SIZE VARCHAR2(50),
+    CONTENT_TYPE VARCHAR2(20),
+    UPLOADED_AT TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    IS_VERIFIED NUMBER(1) DEFAULT 0,
+    VERIFICATION_NOTES VARCHAR2(500),
+    CONSTRAINT FK_DOC_APPLICATION FOREIGN KEY (APPLICATION_ID) REFERENCES LOAN_APPLICATIONS(APPLICATION_ID)
+);
+
+-- Create APPLICATION_HISTORY table
+CREATE TABLE APPLICATION_HISTORY (
+    HISTORY_ID NUMBER PRIMARY KEY,
+    APPLICATION_ID NUMBER NOT NULL,
+    USER_ID NUMBER NOT NULL,
+    ACTION VARCHAR2(50) NOT NULL,
+    FROM_STATUS VARCHAR2(30),
+    TO_STATUS VARCHAR2(30),
+    COMMENTS VARCHAR2(1000),
+    ACTION_TIMESTAMP TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT FK_HIST_APPLICATION FOREIGN KEY (APPLICATION_ID) REFERENCES LOAN_APPLICATIONS(APPLICATION_ID),
+    CONSTRAINT FK_HIST_USER FOREIGN KEY (USER_ID) REFERENCES USERS(USER_ID)
+);
+
+-- Create indexes for better performance
+CREATE INDEX IDX_USERS_EMAIL ON USERS(EMAIL);
+CREATE INDEX IDX_USERS_ROLE ON USERS(ROLE);
+CREATE INDEX IDX_LOAN_APP_STATUS ON LOAN_APPLICATIONS(STATUS);
+CREATE INDEX IDX_LOAN_APP_APPLICANT ON LOAN_APPLICATIONS(APPLICANT_ID);
+CREATE INDEX IDX_LOAN_APP_MAKER ON LOAN_APPLICATIONS(ASSIGNED_MAKER_ID);
+CREATE INDEX IDX_LOAN_APP_CHECKER ON LOAN_APPLICATIONS(ASSIGNED_CHECKER_ID);
+CREATE INDEX IDX_DOCUMENTS_APP ON DOCUMENTS(APPLICATION_ID);
+CREATE INDEX IDX_HISTORY_APP ON APPLICATION_HISTORY(APPLICATION_ID);
+
+-- Insert sample users for testing
+INSERT INTO USERS (USER_ID, FULL_NAME, EMAIL, PASSWORD, PHONE_NUMBER, ROLE) VALUES 
+(USER_SEQ.NEXTVAL, 'John Doe', 'john.doe@example.com', '$2a$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', '9876543210', 'LOAN_APPLICANT');
+
+INSERT INTO USERS (USER_ID, FULL_NAME, EMAIL, PASSWORD, PHONE_NUMBER, ROLE) VALUES 
+(USER_SEQ.NEXTVAL, 'Jane Smith', 'jane.smith@example.com', '$2a$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', '9876543211', 'MAKER');
+
+INSERT INTO USERS (USER_ID, FULL_NAME, EMAIL, PASSWORD, PHONE_NUMBER, ROLE) VALUES 
+(USER_SEQ.NEXTVAL, 'Bob Johnson', 'bob.johnson@example.com', '$2a$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', '9876543212', 'CHECKER');
+
+-- Create triggers for updating timestamps
+CREATE OR REPLACE TRIGGER TRG_USERS_UPDATE
+    BEFORE UPDATE ON USERS
+    FOR EACH ROW
+BEGIN
+    :NEW.UPDATED_AT := CURRENT_TIMESTAMP;
+END;
+/
+
+CREATE OR REPLACE TRIGGER TRG_LOAN_APP_UPDATE
+    BEFORE UPDATE ON LOAN_APPLICATIONS
+    FOR EACH ROW
+BEGIN
+    :NEW.UPDATED_AT := CURRENT_TIMESTAMP;
+END;
+/
+
+COMMIT;
+</file>
+
+<file path="index.html">
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Loan Origination System</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
+</file>
+
+<file path="package.json">
+{
+  "name": "loan-origination-frontend",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "lint": "eslint . --ext js,jsx --report-unused-disable-directives --max-warnings 0",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "react-router-dom": "^6.8.1",
+    "axios": "^1.3.4",
+    "bootstrap": "^5.2.3",
+    "react-bootstrap": "^2.7.2",
+    "bootstrap-icons": "^1.10.3"
+  },
+  "devDependencies": {
+    "@types/react": "^18.0.28",
+    "@types/react-dom": "^18.0.11",
+    "@vitejs/plugin-react": "^3.1.0",
+    "eslint": "^8.38.0",
+    "eslint-plugin-react": "^7.32.2",
+    "eslint-plugin-react-hooks": "^4.6.0",
+    "eslint-plugin-react-refresh": "^0.3.4",
+    "vite": "^4.2.0"
+  }
+}
+</file>
+
+<file path="vite.config.js">
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+// https://vitejs.dev/config/
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    port: 5173,
+    proxy: {
+      '/api': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+        secure: false,
+      }
+    }
+  }
+})
+</file>
+
+</files>
